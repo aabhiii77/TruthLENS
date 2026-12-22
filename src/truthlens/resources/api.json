@@ -1,0 +1,13 @@
+{
+  "api_version": "1.0.0",
+  "bind_host": "127.0.0.1",
+  "port": 8000,
+  "max_upload_bytes": 26214400,
+  "max_records": 50000,
+  "max_text_characters": 10000,
+  "max_page_size": 100,
+  "max_preview_size": 50,
+  "max_queued_jobs": 8,
+  "max_active_analysis_jobs": 1,
+  "allowed_origins": ["http://localhost:5173", "http://127.0.0.1:5173"]
+}

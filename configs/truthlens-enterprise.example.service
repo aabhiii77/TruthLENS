@@ -1,0 +1,29 @@
+[Unit]
+Description=TruthLENS enterprise API and durable workers
+After=network.target
+StartLimitIntervalSec=90
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=truthlens
+Group=truthlens
+UMask=0077
+WorkingDirectory=/opt/truthlens
+Environment=TMPDIR=/var/lib/truthlens-tmp
+Environment=TRUTHLENS_DATA_DIR=/var/lib/truthlens
+ExecStart=/opt/truthlens/.venv/bin/python -B /opt/truthlens/scripts/run_enterprise.py --require-production --config /etc/truthlens/production.json --storage /var/lib/truthlens --certificate /etc/truthlens/tls/backend.pem --private-key /etc/truthlens/tls/backend.key
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=35s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/truthlens /var/lib/truthlens-tmp
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

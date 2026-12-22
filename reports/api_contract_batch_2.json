@@ -1,0 +1,324 @@
+{
+  "batch": 2,
+  "operations": [
+    {
+      "method": "GET",
+      "route": "/api/v1/datasets/{dataset_id}",
+      "frontend_source": "frontend/src/pages/WorkspacePages.tsx",
+      "frontend_usage": "apiPath.dataset(id)",
+      "parameters": [
+        {
+          "name": "dataset_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "title": "Dataset Id"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "200": {
+          "description": "Successful Response",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetDetailResponse"
+              }
+            }
+          }
+        },
+        "422": {
+          "description": "Validation Error",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          }
+        }
+      },
+      "result": "COMPATIBLE"
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/v1/datasets/{dataset_id}",
+      "frontend_source": "frontend/src/pages/WorkspacePages.tsx",
+      "frontend_usage": "delete dataset",
+      "parameters": [
+        {
+          "name": "dataset_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "title": "Dataset Id"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "204": {
+          "description": "Successful Response"
+        },
+        "422": {
+          "description": "Validation Error",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          }
+        }
+      },
+      "result": "COMPATIBLE"
+    },
+    {
+      "method": "GET",
+      "route": "/api/v1/datasets/{dataset_id}/schema",
+      "frontend_source": "frontend/src/pages/WorkspacePages.tsx",
+      "frontend_usage": "apiPath.datasetSchema(id)",
+      "parameters": [
+        {
+          "name": "dataset_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "title": "Dataset Id"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "200": {
+          "description": "Successful Response",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetSchemaResponse"
+              }
+            }
+          }
+        },
+        "422": {
+          "description": "Validation Error",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          }
+        }
+      },
+      "result": "PARTIAL"
+    },
+    {
+      "method": "GET",
+      "route": "/api/v1/datasets/{dataset_id}/preview",
+      "frontend_source": "frontend/src/pages/WorkspacePages.tsx",
+      "frontend_usage": "apiPath.datasetPreview(id,10,includeText)",
+      "parameters": [
+        {
+          "name": "dataset_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "title": "Dataset Id"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 50,
+            "minimum": 1,
+            "default": 10,
+            "title": "Limit"
+          }
+        },
+        {
+          "name": "include_text",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false,
+            "title": "Include Text"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "200": {
+          "description": "Successful Response",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetPreviewResponse"
+              }
+            }
+          }
+        },
+        "422": {
+          "description": "Validation Error",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          }
+        }
+      },
+      "result": "COMPATIBLE"
+    },
+    {
+      "method": "GET",
+      "route": "/api/v1/guidelines",
+      "frontend_source": "frontend/src/pages/WorkspacePages.tsx",
+      "frontend_usage": "GuidelineMeta[]",
+      "parameters": [],
+      "request_body": null,
+      "responses": {
+        "200": {
+          "description": "Successful Response",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuidelineListResponse"
+              }
+            }
+          }
+        }
+      },
+      "result": "COMPATIBLE"
+    }
+  ],
+  "properties_compared": [
+    {
+      "operation": "dataset detail",
+      "property": "dataset_id",
+      "backend_type": "string path",
+      "frontend_type": "string TS parameter",
+      "backend_required": "required",
+      "frontend_required": "required",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset detail",
+      "property": "id,original_filename,sha256,size_bytes,record_count,validation_status,created_at",
+      "backend_type": "string/integer fields",
+      "frontend_type": "Dataset: id optional, remaining fields typed",
+      "backend_required": "required",
+      "frontend_required": "id optional",
+      "result": "INCOMPATIBLE"
+    },
+    {
+      "operation": "dataset detail",
+      "property": "available_fields,available_evidence,warnings",
+      "backend_type": "string[]",
+      "frontend_type": "optional string[]",
+      "backend_required": "required",
+      "frontend_required": "optional",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset delete",
+      "property": "dataset_id",
+      "backend_type": "string path",
+      "frontend_type": "string TS parameter",
+      "backend_required": "required",
+      "frontend_required": "required",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset delete",
+      "property": "response",
+      "backend_type": "204 no content",
+      "frontend_type": "api<void>",
+      "backend_required": "n/a",
+      "frontend_required": "n/a",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset schema",
+      "property": "dataset_id",
+      "backend_type": "string path",
+      "frontend_type": "string TS parameter",
+      "backend_required": "required",
+      "frontend_required": "required",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset schema",
+      "property": "schema properties",
+      "backend_type": "dynamic object plus supported_field_mappings",
+      "frontend_type": "Record<string,unknown>",
+      "backend_required": "required",
+      "frontend_required": "open object",
+      "result": "PARTIAL"
+    },
+    {
+      "operation": "dataset preview",
+      "property": "dataset_id",
+      "backend_type": "string path",
+      "frontend_type": "string TS parameter",
+      "backend_required": "required",
+      "frontend_required": "required",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset preview",
+      "property": "limit",
+      "backend_type": "integer, min 1 max cfg",
+      "frontend_type": "number default 10",
+      "backend_required": "optional",
+      "frontend_required": "optional",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset preview",
+      "property": "include_text",
+      "backend_type": "boolean default false",
+      "frontend_type": "boolean default false",
+      "backend_required": "optional",
+      "frontend_required": "optional",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "dataset preview",
+      "property": "items,warning",
+      "backend_type": "object[] and nullable string",
+      "frontend_type": "object[]; warning?: string|null",
+      "backend_required": "required/conditional",
+      "frontend_required": "items required; warning optional nullable",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "guidelines list",
+      "property": "response.items",
+      "backend_type": "GuidelineMeta[]",
+      "frontend_type": "GuidelineMeta[]",
+      "backend_required": "required",
+      "frontend_required": "required",
+      "result": "COMPATIBLE"
+    },
+    {
+      "operation": "guidelines list",
+      "property": "GuidelineMeta fields",
+      "backend_type": "string fields",
+      "frontend_type": "string fields",
+      "backend_required": "required",
+      "frontend_required": "required",
+      "result": "COMPATIBLE"
+    }
+  ]
+}

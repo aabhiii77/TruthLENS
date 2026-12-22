@@ -1,0 +1,12 @@
+{
+  "exact_numerical_migration": "SUPPORTED_WITHIN_DOCUMENTED_RULE_SCOPE",
+  "ml_prioritization": "PARTIALLY_SUPPORTED",
+  "semantic_guideline_migration": "UNVALIDATED",
+  "automatic_relabelling": "DISABLED",
+  "track_b": "PROTOCOL_READY_DATA_PENDING",
+  "withheld_models": {
+    "M03_A03_SETTING_2_seed42": "REQUIRES_ADDITIONAL_VALIDATION"
+  },
+  "economic_value": "ILLUSTRATIVE_MODEL_ONLY",
+  "public_production_readiness": "NOT_VALIDATED"
+}

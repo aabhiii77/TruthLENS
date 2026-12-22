@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "engine_version": "0.1.0",
+  "default_mode": "AUTO",
+  "supported_modes": ["AUTO", "EXACT", "ML_SETTING_1", "ML_SETTING_2", "REVIEW_ONLY"],
+  "supported_scenarios": ["A01", "A02", "A03", "A04"],
+  "batch_size": 256,
+  "max_batch_size": 2048,
+  "max_records": 100000,
+  "max_input_bytes": 52428800,
+  "max_text_characters": 200000,
+  "max_guideline_bytes": 262144,
+  "mandatory_review_overflow": "preserve_and_report",
+  "default_review_budget_percent": 0.2,
+  "model_dir": "artifacts/models/phase_04",
+  "trusted_run_manifest": "artifacts/models/phase_04/run_manifest.json",
+  "model_registry_source": "reports/phase_04_model_results.json",
+  "artifact_deserialization": "trusted-local-only",
+  "trusted_model_artifacts": true,
+  "output_formats": ["jsonl", "json"],
+  "log_raw_text": false
+}

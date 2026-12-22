@@ -1,0 +1,16 @@
+include README.md
+recursive-include src/truthlens *.py *.json
+prune data
+prune artifacts
+prune frontend
+prune tests
+prune reports
+prune configs
+prune scripts
+prune docs
+prune examples
+global-exclude *.db *.sqlite *.sqlite3 *.db-wal *.db-shm *.joblib *.pkl *.pickle *.jsonl *.csv *.env *.log *.tmp
+global-exclude __pycache__ *.py[cod]
+global-exclude node_modules .venv .uv-cache
+include pyproject.toml
+include MANIFEST.in

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://truthlens.invalid/schemas/semantic-annotation-record-v1.json",
+  "title": "TruthLens prospective semantic guideline annotation",
+  "description": "Schema only; no human annotation records are included in Phase 2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id", "source_dataset_id", "source_dataset_revision", "source_split", "text_sha256",
+    "guideline_id", "guideline_version", "guideline_sha256", "annotator_id", "decision",
+    "uncertain_case", "reason_code", "annotation_timestamp", "adjudicated_label"
+  ],
+  "properties": {
+    "record_id": {"type": "string", "minLength": 1},
+    "source_dataset_id": {"type": "string", "minLength": 1},
+    "source_dataset_revision": {"type": "string", "minLength": 7},
+    "source_split": {"enum": ["train", "validation", "test", "pilot"]},
+    "text_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "guideline_id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{2,63}$"},
+    "guideline_version": {"type": "string", "pattern": "^v[1-9][0-9]*$"},
+    "guideline_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "annotator_id": {"type": "string", "minLength": 1, "description": "Pseudonymous ID assigned by the authorized annotation coordinator."},
+    "decision": {"enum": ["positive", "negative", "uncertain"]},
+    "uncertain_case": {"type": "boolean"},
+    "reason_code": {"enum": ["direct_personal_insult", "clear_indirect_personal_insult", "no_personal_insult", "ambiguous_target", "insufficient_context", "other"]},
+    "annotation_timestamp": {"type": "string", "format": "date-time"},
+    "adjudicated_label": {"type": ["integer", "null"], "enum": [0, 1, null]},
+    "adjudicator_id": {"type": ["string", "null"]},
+    "adjudication_note_code": {"type": ["string", "null"]},
+    "assignment_order": {"enum": ["previous_first", "updated_first", "single_guideline"]},
+    "context_available": {"type": "boolean"}
+  }
+}

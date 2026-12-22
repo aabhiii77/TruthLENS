@@ -1,0 +1,46 @@
+name: TruthLENS verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --all-extras
+      - run: uv run --no-sync python -m ruff check src tests scripts
+      - name: Software regression without local research artifacts
+        run: uv run --no-sync python -m pytest -q -m "not research_artifacts"
+      - run: uv build --out-dir dist/stage-g
+      - run: uv run --no-sync python scripts/inspect_distribution.py --dist dist/stage-g
+      - name: Clean installed-wheel smoke test
+        shell: pwsh
+        run: uv run --no-sync python scripts/smoke_installed_wheel.py (Get-Item dist/stage-g/*.whl).FullName
+
+  frontend:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

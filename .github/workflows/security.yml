@@ -1,0 +1,52 @@
+name: TruthLENS security gates
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Python lock integrity and software environment
+        run: uv sync --locked --all-extras
+      - name: Locked Python advisory scan
+        if: ${{ !cancelled() }}
+        run: python scripts/security_ci_check.py python-advisories
+      - name: Locked npm advisory scan
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm audit --audit-level=low
+      - name: Static security analysis
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync python scripts/security_ci_check.py static
+      - name: Secret detection across tracked source
+        if: ${{ !cancelled() }}
+        run: python scripts/security_ci_check.py source-secrets
+      - name: API security and recovery regression
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync python -m pytest -q tests/api -m "not research_artifacts"
+      - name: npm lock integrity
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm ci --no-audit
+      - name: Distribution integrity
+        if: ${{ !cancelled() }}
+        run: |
+          uv build --out-dir dist/security-ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv run --no-sync python scripts/inspect_distribution.py --dist dist/security-ci

@@ -1,0 +1,32 @@
+{
+  "scenario_id": "A04",
+  "purpose": "Explore a lower positive identity_attack threshold on a relatively rare annotation category.",
+  "previous_guideline": {
+    "guideline_id": "a04_identity_attack_v1",
+    "version": "v1",
+    "target_attribute": "identity_attack",
+    "title": "Identity attack policy 0.5 threshold",
+    "description": "Assign positive when the aggregate identity_attack annotation score is at least 0.5.",
+    "rule_type": "numerical_threshold",
+    "rule": {"field": "identity_attack", "operator": ">=", "threshold": 0.5},
+    "missing_value_policy": "not_evaluable",
+    "uncertain_case_policy": "not_evaluable",
+    "change_rationale": "Baseline policy for a low-frequency annotation category experiment.",
+    "provenance": {"origin": "TruthLens proposed experiment; not an original or historical Jigsaw policy.", "dataset": "google/civil_comments"},
+    "experimental_status": "EXPERIMENTAL_NOT_HISTORICAL"
+  },
+  "updated_guideline": {
+    "guideline_id": "a04_identity_attack_v2",
+    "version": "v2",
+    "target_attribute": "identity_attack",
+    "title": "Identity attack policy 0.2 threshold",
+    "description": "Assign positive when the aggregate identity_attack annotation score is at least 0.2.",
+    "rule_type": "numerical_threshold",
+    "rule": {"field": "identity_attack", "operator": ">=", "threshold": 0.2},
+    "missing_value_policy": "not_evaluable",
+    "uncertain_case_policy": "not_evaluable",
+    "change_rationale": "Expand the positive region to include scores from 0.2 up to but excluding 0.5.",
+    "provenance": {"origin": "TruthLens proposed experiment; not an original or historical Jigsaw policy.", "dataset": "google/civil_comments"},
+    "experimental_status": "EXPERIMENTAL_NOT_HISTORICAL"
+  }
+}

@@ -1,0 +1,8 @@
+"""Shared evidence-bounded capability metadata for all TruthLens interfaces."""
+import json
+from pathlib import Path
+
+
+def get_capabilities() -> dict:
+    """Load the small static capability registry shipped with TruthLens."""
+    return json.loads(Path(__file__).with_name("capabilities.json").read_text(encoding="utf-8"))

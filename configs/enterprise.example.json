@@ -1,0 +1,20 @@
+{
+  "workspaces": {
+    "example": {
+      "principals": [
+        {"id": "operator", "role": "admin", "token_env": "TRUTHLENS_EXAMPLE_ADMIN_TOKEN"},
+        {"id": "dataset-team", "role": "maintainer", "token_env": "TRUTHLENS_EXAMPLE_MAINTAINER_TOKEN"},
+        {"id": "review-team", "role": "reviewer", "token_env": "TRUTHLENS_EXAMPLE_REVIEWER_TOKEN"},
+        {"id": "observer", "role": "reader", "token_env": "TRUTHLENS_EXAMPLE_READER_TOKEN"}
+      ],
+      "retention_days": 30,
+      "max_datasets": 100,
+      "max_upload_bytes": 26214400,
+      "max_storage_bytes": 2147483648,
+      "max_records": 50000,
+      "max_active_analysis_jobs": 1,
+      "max_queued_jobs": 4,
+      "allowed_origins": ["https://localhost:8443"]
+    }
+  }
+}

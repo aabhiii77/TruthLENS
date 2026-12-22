@@ -1,0 +1,25 @@
+{
+  "mode": "production",
+  "failed_logins_per_minute": 60,
+  "workspaces": {
+    "example": {
+      "principals": [
+        {"id": "operator", "role": "admin", "credential_file": "/etc/truthlens/credentials/operator.json"},
+        {"id": "dataset-team", "role": "maintainer", "credential_file": "/etc/truthlens/credentials/dataset-team.json"},
+        {"id": "review-team", "role": "reviewer", "credential_file": "/etc/truthlens/credentials/review-team.json"}
+      ],
+      "retention_days": 30,
+      "audit_retention_days": 90,
+      "max_datasets": 100,
+      "max_upload_bytes": 26214400,
+      "max_storage_bytes": 2147483648,
+      "job_output_bytes": 268435456,
+      "export_scratch_bytes": 402653184,
+      "max_records": 50000,
+      "max_active_analysis_jobs": 1,
+      "max_queued_jobs": 4,
+      "requests_per_minute": 600,
+      "allowed_origins": ["https://localhost:8443"]
+    }
+  }
+}

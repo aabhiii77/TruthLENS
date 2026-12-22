@@ -1,0 +1,47 @@
+{
+  "src/truthlens/api/enterprise.py": {
+    "reason": "Retention reuses a fixed internal SQL predicate. The cutoff and dataset IDs use bind parameters.",
+    "sha256": "c924ce0c8405986285a1bdff95050be17d1ea9547cbd3a8fadf605911450f7c4",
+    "lines": [
+      237,
+      243
+    ]
+  },
+  "src/truthlens/api/main.py": {
+    "reason": "The table identifier is validated against the three fixed resource tables. The record ID uses a bind parameter.",
+    "sha256": "86887e4ff6fe56a4a16844a1494ecb298fd567cd8511d3eba86d0e9886224dde",
+    "lines": [
+      1097
+    ]
+  },
+  "src/truthlens/api/persistence/jobs.py": {
+    "reason": "The interpolated ACTIVE status tuple is a fixed code constant. Request and lease values use bind parameters.",
+    "sha256": "720fd0fed36968d5b63ea51c458adcab30fb16cc1395c4a82ae4056f719aa83f",
+    "lines": [
+      44,
+      78,
+      85,
+      101,
+      123,
+      141,
+      164
+    ]
+  },
+  "src/truthlens/api/result_index.py": {
+    "reason": "Table and ordering identifiers come from static code or the FILES membership check. The page filter identifiers are allowlisted against fixed schema columns. Runtime values use bind parameters.",
+    "sha256": "380b7d40af55c208d7e7e792a2a79688228e417bf857e8d0db5efcfea8be9642",
+    "lines": [
+      151,
+      157,
+      177,
+      246,
+      305,
+      323,
+      333,
+      340,
+      360,
+      365,
+      378
+    ]
+  }
+}

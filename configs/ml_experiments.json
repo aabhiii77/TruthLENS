@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "frozen": true,
+  "seed": 42,
+  "scenarios": ["A01", "A02", "A03", "A04"],
+  "settings": ["SETTING_1", "SETTING_2"],
+  "families": {
+    "M01": {"class": "LogisticRegression", "C": [0.1, 1.0, 10.0], "class_weight": "balanced", "max_iter": 1000},
+    "M02": {"class": "ComplementNB", "alpha": [0.1, 1.0]},
+    "M03": {"class": "LinearSVC", "C": [0.1, 1.0, 10.0], "class_weight": "balanced", "max_iter": 1000}
+  },
+  "features": {"analyzer": "word", "ngram_range": [1, 2], "max_features": 20000, "min_df": 2, "sublinear_tf": true, "lowercase": true, "stop_words": null, "preprocessing": "unicode-nfc-whitespace-v1"},
+  "review_budgets": [0.05, 0.1, 0.2, 0.3, 0.5, 1.0],
+  "primary_budget": 0.2,
+  "probabilities": "uncalibrated ranking scores; calibration not justified with current small validation affected counts"
+}

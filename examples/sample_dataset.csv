@@ -1,0 +1,3 @@
+record_id,text,toxicity,previous_label,previous_label_guideline_id,previous_label_guideline_version
+synthetic-expand-01,Synthetic example record with no personal data,0.4,0,a01_toxicity_v1,v1
+synthetic-stable-02,Another clearly synthetic example,0.8,1,a01_toxicity_v1,v1

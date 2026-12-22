@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "provenance": "Small, manually specified English vocabulary for this experiment; not mined from Civil Comments, validation labels, or test examples. Terms are weak lexical cues, not intent or policy judgments.",
+  "matching": "ASCII alphabetic tokens with optional internal apostrophe; casefolded exact token matching; count each distinct matched term once.",
+  "ranking_direction": "higher distinct-term count first, frozen before evaluation",
+  "categories": {
+    "toxicity": ["asshole", "bastard", "bitch", "damn", "fuck", "idiot", "shit", "stupid"],
+    "insult": ["fool", "idiot", "loser", "moron", "pathetic", "stupid"],
+    "threat": ["attack", "hurt", "kill", "murder", "shoot"]
+  },
+  "not_applicable": {
+    "identity_attack": "No identity lexicon is established. Identity mentions alone are not attack evidence; this phase avoids a hand-built demographic/slur dictionary that could encode stereotypes or create false targeting."
+  }
+}

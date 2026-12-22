@@ -1,0 +1,32 @@
+{
+  "scenario_id": "A02",
+  "purpose": "Controlled contraction of the positive toxicity boundary from 0.3 to 0.5.",
+  "previous_guideline": {
+    "guideline_id": "a02_toxicity_v1",
+    "version": "v1",
+    "target_attribute": "toxicity",
+    "title": "Toxicity policy 0.3 threshold",
+    "description": "Assign positive when the aggregate toxicity annotation score is at least 0.3.",
+    "rule_type": "numerical_threshold",
+    "rule": {"field": "toxicity", "operator": ">=", "threshold": 0.3},
+    "missing_value_policy": "not_evaluable",
+    "uncertain_case_policy": "not_evaluable",
+    "change_rationale": "Baseline policy for a controlled boundary contraction experiment.",
+    "provenance": {"origin": "TruthLens proposed experiment; not an original or historical Jigsaw policy.", "dataset": "google/civil_comments"},
+    "experimental_status": "EXPERIMENTAL_NOT_HISTORICAL"
+  },
+  "updated_guideline": {
+    "guideline_id": "a02_toxicity_v2",
+    "version": "v2",
+    "target_attribute": "toxicity",
+    "title": "Toxicity policy 0.5 threshold",
+    "description": "Assign positive when the aggregate toxicity annotation score is at least 0.5.",
+    "rule_type": "numerical_threshold",
+    "rule": {"field": "toxicity", "operator": ">=", "threshold": 0.5},
+    "missing_value_policy": "not_evaluable",
+    "uncertain_case_policy": "not_evaluable",
+    "change_rationale": "Contract the positive region by removing scores from 0.3 up to but excluding 0.5.",
+    "provenance": {"origin": "TruthLens proposed experiment; not an original or historical Jigsaw policy.", "dataset": "google/civil_comments"},
+    "experimental_status": "EXPERIMENTAL_NOT_HISTORICAL"
+  }
+}

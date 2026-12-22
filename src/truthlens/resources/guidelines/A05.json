@@ -1,0 +1,35 @@
+{
+  "scenario_id": "A05",
+  "purpose": "Evaluate adding a threat-score condition to an existing toxicity moderation rule.",
+  "previous_guideline": {
+    "guideline_id": "a05_moderation_v1",
+    "version": "v1",
+    "target_attribute": "composite_moderation",
+    "title": "Moderation policy: toxicity only",
+    "description": "Assign positive when toxicity is at least 0.5.",
+    "rule_type": "numerical_threshold",
+    "rule": {"field": "toxicity", "operator": ">=", "threshold": 0.5},
+    "missing_value_policy": "not_evaluable",
+    "uncertain_case_policy": "not_evaluable",
+    "change_rationale": "Baseline moderation policy before adding the threat condition.",
+    "provenance": {"origin": "TruthLens proposed experiment; not an original or historical Jigsaw policy.", "dataset": "google/civil_comments"},
+    "experimental_status": "EXPERIMENTAL_NOT_HISTORICAL"
+  },
+  "updated_guideline": {
+    "guideline_id": "a05_moderation_v2",
+    "version": "v2",
+    "target_attribute": "composite_moderation",
+    "title": "Moderation policy: toxicity or threat",
+    "description": "Assign positive when toxicity is at least 0.5 or threat is at least 0.3.",
+    "rule_type": "logical_disjunction",
+    "rule": {"rules": [
+      {"field": "toxicity", "operator": ">=", "threshold": 0.5},
+      {"field": "threat", "operator": ">=", "threshold": 0.3}
+    ]},
+    "missing_value_policy": "not_evaluable",
+    "uncertain_case_policy": "not_evaluable",
+    "change_rationale": "Expand moderation positives by adding a threat score condition.",
+    "provenance": {"origin": "TruthLens proposed experiment; not an original or historical Jigsaw policy.", "dataset": "google/civil_comments"},
+    "experimental_status": "EXPERIMENTAL_NOT_HISTORICAL"
+  }
+}

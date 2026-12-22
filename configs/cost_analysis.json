@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "status": "ILLUSTRATIVE_ASSUMPTIONS_ONLY",
+  "currency_rates": {
+    "INR": [250, 500, 1000],
+    "USD": [15, 30, 60]
+  },
+  "base_assumptions": {
+    "review_minutes": 4.0,
+    "approval_minutes": 0.5,
+    "setup_cost": 1000.0,
+    "engine_cost_per_1000": 0.0,
+    "infrastructure_cost": 0.0,
+    "qa_rate": 0.0,
+    "qa_minutes": 2.0,
+    "missed_record_penalty": 0.0,
+    "currency_note": "Rates are hypothetical and denominated within each listed currency; no conversion or commercial quote."
+  },
+  "population_sizes": [1000, 10000, 100000, 1000000],
+  "sensitivity": {
+    "review_minutes": [2.0, 4.0, 8.0],
+    "qa_rate": [0.0, 0.1, 0.25],
+    "engine_cost_per_1000": [0.0, 10.0, 100.0]
+  },
+  "workflow_assumptions": {
+    "reference_validation_scenario": "A01_SETTING_1",
+    "exact_review_rate": 0.062,
+    "exact_missed_records": 0,
+    "exact_human_approval_required": true,
+    "ml_review_rate": 0.2,
+    "ml_missed_records_source": "saved Phase 4 A01 Setting 1 validation prediction at 20% budget",
+    "qa_rate_for_qa_scenario": 0.1
+  }
+}

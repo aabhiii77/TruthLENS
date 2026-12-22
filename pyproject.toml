@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "truthlens-dataset-impact"
+version = "0.1.0"
+description = "Evidence-traceable dataset annotation impact analysis"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14,<3.15"
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = []
+
+[project.scripts]
+truthlens = "truthlens.command:main"
+
+[project.optional-dependencies]
+ml = [
+  "numpy==2.5.5",
+  "scipy==1.18.1",
+  "scikit-learn==1.10.0",
+  "joblib==1.6.0",
+]
+datasets = [
+  "datasets==5.0.1",
+  "fsspec>=2026.6.0",
+]
+api = [
+  "fastapi==0.167.0",
+  "uvicorn==0.56.0",
+  "python-multipart==0.0.34",
+  "pydantic==2.14.4",
+  "numpy==2.5.5",
+  "scipy==1.18.1",
+  "scikit-learn==1.10.0",
+  "joblib==1.6.0",
+]
+dev = [
+  "pytest==9.0.3",
+  "ruff==0.14.5",
+  "httpx==0.29.0",
+]
+build = ["build"]
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+truthlens = ["capabilities.json", "resources/*.json", "resources/guidelines/*.json", "resources/guidelines/**/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"

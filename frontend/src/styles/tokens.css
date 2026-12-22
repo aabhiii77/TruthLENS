@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+
+:root {
+  --font-brand: "Archivo Black", "Arial Black", Impact, sans-serif;
+  --font-display: "Space Grotesk", Inter, "Segoe UI", sans-serif;
+  --font-body: Inter, "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
+  --cream: #fffdf4;
+  --paper: #ffffff;
+  --ink: #181818;
+  --lavender: #c4b5fd;
+  --yellow: #f7e58b;
+  --coral: #e9aaa7;
+  --muted: #575650;
+  --rule: #b7b4aa;
+  --soft: #f4f1e7;
+  --danger: #842f27;
+  --success: #28523f;
+  --shadow-sm: 4px 4px 0 var(--ink);
+  --shadow-md: 7px 7px 0 var(--ink);
+  --shadow-lg: 9px 9px 0 var(--ink);
+  --border: 3px solid var(--ink);
+  --radius: 0px;
+  --content: 1440px;
+}
