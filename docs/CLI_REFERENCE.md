@@ -1,6 +1,6 @@
-# CLI Reference
+# DataPrecept CLI reference
 
-Installed console command: `truthlens` (`truthlens.command:main`). All commands support `--help`; version is `truthlens --version`. Errors exit nonzero. JSON outputs omit raw records except the explicitly requested analysis output file.
+Use `dataprecept` or the existing `truthlens` command. Both use the same CLI and support `--help` and `--version`. Errors exit nonzero. JSON outputs omit raw records except the explicitly requested analysis output file.
 
 | Command | Purpose |
 |---|---|
@@ -13,7 +13,7 @@ Installed console command: `truthlens` (`truthlens.command:main`). All commands 
 | `truthlens analyze ... --mode AUTO|ML_SETTING_1|ML_SETTING_2` | Requires `--model-dir`, `--model-results`, `--guideline-dir`, `--config`, and `--trust-model-artifacts`. The trust flag is explicit consent to local serialized artifact loading. |
 | `truthlens benchmark [--root PATH]` | Reproduce Phase 10 only when existing research artifacts are available. New derivations remain validation-only. |
 | `truthlens cost --population N --review-rate RATE --hourly-rate RATE` | Illustrative cost arithmetic, not a commercial quote. |
-| `truthlens serve [--host 127.0.0.1] [--port 8000]` | Start the existing local API; any non-loopback host is rejected. Requires `[api,ml]`. |
+| `truthlens serve [--host 127.0.0.1] [--port 8000]` | Start the existing local API; any non-loopback host is rejected. Requires the `api` extra. |
 
 The older Phase 1 dataset audit options remain available as `truthlens --train-samples ... --validation-samples ... --test-samples ...`; they stream only when explicitly invoked and require `[datasets]`. The API provides persistent review decisions/history and approved patch exports; no duplicate CLI persistence system is introduced.
 

@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowRight, Database, GitCompareArrows, Plus, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react'
-import { Button, EmptyState, ErrorState, Loading, MonoValue, Notice, PageHeading, Panel, StatusLabel } from '../components/ui'
+import { ArrowRight, GitCompareArrows, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { Button, DeleteDialog, EmptyState, ErrorState, Loading, Notice, PageHeading, Panel, StatusLabel } from '../components/ui'
 import { WorkspaceBreadcrumb } from '../components/navigation/Navigation'
-import { methodLabel, runDestination } from './runLabels'
+import { runDestination } from './runLabels'
 import { useApiData } from '../hooks/useApiData'
 import { api, apiPath, uploadDataset } from '../services/api/client'
+import { WorkspaceRoleContext } from '../services/api/workspaceAuth'
 import type { AnalysisListItem, AnnotationField, Capabilities, Dataset, DatasetDetail, DatasetSchema, DatasetUploadResponse, Guideline, GuidelineComparison, GuidelineMeta, Page, RuleOperator, RuleType } from '../types/api'
 
 const pageSize = 20
@@ -21,48 +22,30 @@ function DateValue({ value }: { value?: string | null }) {
 }
 
 export function WorkspaceOverviewPage() {
-  const datasets = useApiData<Page<Dataset>>((signal) => api(`${apiPath.datasets}?page=1&page_size=20`, { signal }), [])
-  const runs = useApiData<Page<AnalysisListItem>>((signal) => api(`${apiPath.analyses}?page=1&page_size=20`, { signal }), [])
-  const guidelines = useApiData<{ items: GuidelineMeta[] }>((signal) => api(apiPath.guidelines, { signal }), [])
+  const datasets = useApiData<Page<Dataset>>(signal => api(apiPath.datasets + '?page=1&page_size=20', { signal }), [])
+  const runs = useApiData<Page<AnalysisListItem>>(signal => api(apiPath.analyses + '?page=1&page_size=20', { signal }), [])
   const recent = runs.data?.items ?? []
   const latestCompleted = recent.find(run => run.status === 'COMPLETED')
-  const datasetName = (id: string) => datasets.data?.items.find(item => datasetIdOf(item) === id)?.original_filename
+  const name = (run: AnalysisListItem) => run.dataset_name ??
+    datasets.data?.items.find(item => datasetIdOf(item) === run.dataset_id)?.original_filename ?? 'Analysis run'
   return <div className="workspace-page">
-    <WorkspaceBreadcrumb label="Overview"/>
-    <PageHeading eyebrow="LOCAL WORKSPACE" title="Dataset workspace"
-      description="Compare two labeling rules, check which labels would change, and download changes after review."
-      actions={datasets.data && !datasets.error && (datasets.data.total
-        ? <Link className="button primary" to="/workspace/analysis">Start analysis <ArrowRight size={16} aria-hidden="true"/></Link>
-        : <Link className="button primary" to="/workspace/datasets">Upload a dataset <ArrowRight size={16} aria-hidden="true"/></Link>)}/>
-    <div className="metric-grid">
-      <Metric label="Datasets" value={datasets.error ? 'Unavailable' : datasets.data?.total ?? '…'} note="Uploaded files"/>
-      <Metric label="Policy versions" value={guidelines.error ? 'Unavailable' : guidelines.data?.items.length ?? '…'} note="Saved rules" tone="highlight"/>
-      <Metric label="Analysis runs" value={runs.error ? 'Unavailable' : runs.data?.total ?? '…'} note="Saved runs"/>
-    </div>
-    {datasets.error && <ErrorState title="Could not load datasets" message={datasets.error} retry={datasets.refresh}/>}
-    {guidelines.error && <ErrorState title="Could not load policy versions" message={guidelines.error} retry={guidelines.refresh}/>}
-    <div className="panel-grid">
-      <Panel>
-        <div className="panel-head"><div><h2>What to do next</h2><p>Start with a file or pick up a completed analysis.</p></div></div>
-        <div className="list">
-          <QuickLink to="/workspace/datasets" title="Upload a dataset" text="Choose a CSV or JSONL file and check the preview." icon={<Database aria-hidden="true"/>}/>
-          <QuickLink to="/workspace/analysis" title="Choose a policy preset" text="Load the old and new rules together." icon={<GitCompareArrows aria-hidden="true"/>}/>
-          {latestCompleted && <QuickLink to={runDestination('review', latestCompleted.id)} title="Review the latest completed run" text="Inspect the evidence and save a decision." icon={<ShieldCheck aria-hidden="true"/>}/>}
-          <Link to="/docs">Read the first analysis guide</Link>
-        </div>
-      </Panel>
-      <Panel>
-        <div className="panel-head"><h2>Recent analysis runs</h2><Link className="run-link" to="/workspace/runs">See run history</Link></div>
-        {runs.loading ? <Loading label="Loading recent runs…"/> : runs.error ? <ErrorState title="Could not load runs" message={runs.error} retry={runs.refresh}/>
-          : recent.length ? <div className="list">{recent.slice(0, 5).map(run => <div className="list-row" key={run.id}>
-            <div className="list-main">
-              <Link className="run-link" to={'/workspace/runs/' + encodeURIComponent(run.id)}><strong>{datasetName(run.dataset_id) ?? 'Analysis run'}</strong><span className="sr-only"> from {new Date(run.created_at).toLocaleString()}</span></Link>
-              <small>{methodLabel(run.mode)} · <DateValue value={run.created_at}/></small>
-            </div>
-            <RunState run={run}/>
-          </div>)}</div> : <EmptyState title="No analysis runs yet" message="Upload a dataset and choose a policy preset to start."/>}
-      </Panel>
-    </div>
+    <PageHeading title="Overview" description="Compare labeling rules and review the changes they suggest."/>
+    {datasets.loading ? <Loading label="Loading workspace…"/> : datasets.error ? <ErrorState message={datasets.error} retry={datasets.refresh}/>
+      : <Panel className="welcome-panel">
+        <h2>{datasets.data?.total ? 'Ready to compare policies' : 'Start with a dataset'}</h2>
+        <p>{datasets.data?.total ? 'Choose a dataset and the policy change you want to check.' : 'Upload a CSV or JSONL file with a unique ID for each record.'}</p>
+        {datasets.data?.total ? <Link className="button primary" to="/workspace/analysis">Start analysis <ArrowRight size={16}/></Link>
+          : <Link className="button primary" to="/workspace/datasets">Upload a dataset <ArrowRight size={16}/></Link>}
+      </Panel>}
+    <Panel>
+      <div className="panel-head"><h2>Recent analyses</h2><Link to="/workspace/runs">View history</Link></div>
+      {runs.loading ? <Loading label="Loading analyses…"/> : runs.error ? <ErrorState message={runs.error} retry={runs.refresh}/>
+        : recent.length ? <ul className="simple-list">{recent.slice(0, 5).map(run => <li key={run.id} className="list-row">
+          <Link to={'/workspace/runs/' + encodeURIComponent(run.id)}><strong>{name(run)}</strong> · <DateValue value={run.created_at}/></Link>
+          <RunState run={run}/>
+        </li>)}</ul> : <EmptyState title="No analyses yet" message="Your analyses will appear here."/>}
+      {latestCompleted && <Link className="button white small" to={runDestination('review', latestCompleted.id)}>Review the latest completed run</Link>}
+    </Panel>
   </div>
 }
 
@@ -70,12 +53,13 @@ function Metric({ label, value, note, tone = '' }: { label: string; value: numbe
   return <article className={`metric-card ${tone}`}><span className="metric-label">{label}</span><strong className="metric-value">{value}</strong><span className="metric-note">{note}</span></article>
 }
 
-function QuickLink({ to, title, text, icon }: { to: string; title: string; text: string; icon: React.ReactNode }) {
-  return <Link className="list-row" to={to}><span className="icon-square">{icon}</span><span className="list-main"><strong>{title}</strong><small>{text}</small></span><ArrowRight size={17}/></Link>
-}
-
 export function DatasetsPage() {
   const [page, setPage] = useState(1)
+  const [query, setQuery] = useState('')
+  const [validation, setValidation] = useState('')
+  const [toDelete, setToDelete] = useState<Dataset | null>(null)
+  const role = useContext(WorkspaceRoleContext)
+  const canManage = role === 'admin' || role === 'maintainer'
   const [file, setFile] = useState<File | null>(null)
   const [recordColumn, setRecordColumn] = useState('record_id')
   const [textColumn, setTextColumn] = useState('text')
@@ -83,17 +67,18 @@ export function DatasetsPage() {
   const [transfer, setTransfer] = useState(0)
   const uploadController = useRef<AbortController | null>(null)
   useEffect(() => () => uploadController.current?.abort(), [])
-  const [notice, setNotice] = useState<{ tone: 'success'|'error'; text: string } | null>(null)
+  const [notice, setNotice] = useState<{ tone: 'info'|'success'|'error'; text: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const capability = useApiData<Capabilities>((signal) => api(apiPath.capabilities, { signal }), [])
-  const datasets = useApiData<Page<Dataset>>((signal) => api(`${apiPath.datasets}?page=${page}&page_size=${pageSize}`, { signal }), [page])
+  const datasets = useApiData<Page<Dataset>>((signal) => api(`${apiPath.datasets}?page=${page}&page_size=${pageSize}&q=${encodeURIComponent(query)}&validation=${validation}`, { signal }), [page, query, validation])
   const navigate = useNavigate()
-  const limit = capability.data?.upload_limits.max_upload_bytes ?? 25 * 1024 * 1024
+  const limits = capability.loading || capability.error ? undefined : capability.data?.upload_limits
   const upload = async (selected = file) => {
+    if (!limits) return
     if (!selected) { setNotice({ tone: 'error', text: 'Choose a CSV or JSONL file first.' }); return }
     const extension = selected.name.split('.').pop()?.toLowerCase()
     if (!['csv','jsonl'].includes(extension ?? '')) { setNotice({ tone: 'error', text: 'Only CSV and JSONL files are accepted.' }); return }
-    if (selected.size > limit) { setNotice({ tone: 'error', text: `The file exceeds the current backend limit of ${formatBytes(limit)}.` }); return }
+    if (selected.size > limits.max_upload_bytes) { setNotice({ tone: 'error', text: `The file exceeds the current backend limit of ${formatBytes(limits.max_upload_bytes)}.` }); return }
     const mapping: Record<string,string> = {}
     if (recordColumn.trim() && recordColumn !== 'record_id') mapping.record_id = recordColumn.trim()
     if (textColumn.trim() && textColumn !== 'text') mapping.text = textColumn.trim()
@@ -110,20 +95,29 @@ export function DatasetsPage() {
       setFile(null); if (inputRef.current) inputRef.current.value = ''
       datasets.refresh()
       navigate(`/workspace/datasets/${created.dataset_id}`)
-    } catch (error) { setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Upload failed.' }) }
+    } catch (error) {
+      setNotice(error instanceof DOMException && error.name === 'AbortError'
+        ? { tone: 'info', text: 'Upload cancelled. Select Upload dataset to try again.' }
+        : { tone: 'error', text: error instanceof Error ? error.message : 'Upload failed. Select Upload dataset to retry.' })
+    }
     finally { uploadController.current = null; setBusy(false) }
   }
   const remove = async (dataset: Dataset) => {
-    const id = datasetIdOf(dataset)
-    if (!window.confirm(`Delete uploaded dataset “${dataset.original_filename}”? Its associated analysis history may prevent deletion.`)) return
-    try { await api<void>(apiPath.dataset(id), { method: 'DELETE' }); setNotice({ tone: 'success', text: 'Dataset deleted.' }); datasets.refresh() }
-    catch (error) { setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Dataset deletion failed.' }) }
+    const reply = await api<{cleanup_pending?: boolean} | undefined>(apiPath.dataset(datasetIdOf(dataset)), { method: 'DELETE' })
+    setToDelete(null)
+    setNotice({ tone: 'success', text: reply?.cleanup_pending ? 'Dataset removed. File cleanup is pending.' : 'Dataset deleted.' })
+    if (page > 1 && datasets.data?.items.length === 1) setPage(page - 1)
+    else datasets.refresh()
   }
-  return <div className="workspace-page"><WorkspaceBreadcrumb label="Datasets"/><PageHeading eyebrow="SOURCE REGISTRY" title="Dataset library" description="Upload a CSV or JSONL file. TruthLENS checks the file and then opens a preview."/>
+  return <div className="workspace-page"><PageHeading title="Dataset library"/>
     {notice && <Notice tone={notice.tone}><p>{notice.text}</p></Notice>}
-    <Panel><div className="panel-head"><div><h2>Upload dataset</h2><p>Current local limit: {formatBytes(limit)} · {capability.data?.upload_limits.max_records.toLocaleString() ?? '50,000'} rows · text up to {capability.data?.upload_limits.max_text_characters.toLocaleString() ?? '10,000'} characters.</p></div><StatusLabel tone="ml">CSV / JSONL</StatusLabel></div>
+    {canManage && <Panel><div className="panel-head"><div><h2>Upload dataset</h2>
+      {limits ? <p>Backend limit: {formatBytes(limits.max_upload_bytes)} · {limits.max_records.toLocaleString()} rows · text up to {limits.max_text_characters.toLocaleString()} characters.</p>
+        : capability.loading ? <p role="status">Checking backend upload limits…</p>
+          : <ErrorState title="Upload limits unavailable" message={capability.error ?? 'The backend did not provide upload limits.'} retry={capability.refresh}/>}
+      </div></div>
       <div className="upload-zone" onDragOver={(event) => { event.preventDefault(); event.currentTarget.classList.add('dragging') }} onDragLeave={(event) => event.currentTarget.classList.remove('dragging')} onDrop={(event) => { event.preventDefault(); event.currentTarget.classList.remove('dragging'); const dropped = event.dataTransfer.files[0]; if (dropped) setFile(dropped) }}>
-        <div><Upload size={28} aria-hidden="true"/><h3>{file ? file.name : 'Drop a dataset here'}</h3><p className="text-muted">Choose a local file, then select Validate & upload. Use annotation scores for exact analysis. Text is used for compatible ML ranking.</p><input ref={inputRef} type="file" accept=".csv,.jsonl,text/csv,application/json" aria-label="Choose CSV or JSONL dataset" onChange={(event) => setFile(event.target.files?.[0] ?? null)}/>{file && <p className="mono">{formatBytes(file.size)} · {file.name.split('.').pop()?.toUpperCase()}</p>}<Button onClick={() => void upload()} loading={busy} disabled={!file}>VALIDATE &amp; UPLOAD</Button></div>
+        <div><Upload size={28} aria-hidden="true"/><h3>{file ? file.name : 'Drop a dataset here'}</h3><p className="text-muted">CSV or JSONL files only.</p><input ref={inputRef} type="file" accept=".csv,.jsonl,text/csv,application/json" aria-label="Choose CSV or JSONL dataset" onChange={(event) => setFile(event.target.files?.[0] ?? null)}/>{file && <p className="mono">{formatBytes(file.size)} · {file.name.split('.').pop()?.toUpperCase()}</p>}<Button onClick={() => void upload()} loading={busy} disabled={!file || !limits}>Upload dataset</Button></div>
       </div>
       {busy && <div className="mt-16">
         <p role="status">{transfer < 100 ? 'Uploading file · ' + transfer + '%' : 'Upload received. Checking dataset…'}</p>
@@ -131,17 +125,30 @@ export function DatasetsPage() {
           <Button variant="white" size="small" onClick={() => uploadController.current?.abort()}>Cancel upload</Button></>}
       </div>}
       <details className="policy-setup mt-16"><summary>Custom column names</summary><div className="form-grid mt-16"><div className="field"><label htmlFor="record-column">Record ID source column</label><input id="record-column" value={recordColumn} onChange={(event) => setRecordColumn(event.target.value)} maxLength={128}/><small>Enter the exact column name, including capitalization. Each row needs a unique ID.</small></div><div className="field"><label htmlFor="text-column">Text source column</label><input id="text-column" value={textColumn} onChange={(event) => setTextColumn(event.target.value)} maxLength={128}/><small>Leave these fields as they are if your file uses record_id and text.</small></div></div></details>
+    </Panel>}
+    <Panel><div className="panel-head"><h2>Uploaded datasets</h2><Button variant="white" size="small" onClick={datasets.refresh} icon={<RefreshCw size={15}/>}>Refresh</Button></div>
+      <div className="table-filters">
+        <label className="field">Search datasets<input type="search" value={query} maxLength={255} onChange={event => {setQuery(event.target.value); setPage(1)}}/></label>
+        <label className="field">Validation<select value={validation} onChange={event => {setValidation(event.target.value); setPage(1)}}><option value="">All statuses</option><option value="valid">Ready</option><option value="other">Needs attention</option></select></label>
+      </div>
+      {datasets.loading ? <Loading label="Loading datasets…"/> : datasets.error ? <ErrorState message={datasets.error} retry={datasets.refresh}/>
+        : datasets.data?.items.length ? <div className="table-wrap" tabIndex={0} role="region" aria-label="Uploaded datasets"><table className="data-table compact-table">
+          <thead><tr><th scope="col">Dataset</th><th scope="col">Size</th><th scope="col">Records</th><th scope="col">Validation</th><th scope="col">Actions</th></tr></thead>
+          <tbody>{datasets.data.items.map(dataset => <DatasetRow key={datasetIdOf(dataset)} dataset={dataset} canManage={canManage} onDelete={() => setToDelete(dataset)}/>)}</tbody>
+        </table></div> : <EmptyState title={query || validation ? 'No matching datasets' : 'No datasets yet'} message={query || validation ? 'Change the search or filter.' : 'Upload a file to start.'}/>}
+      {!datasets.loading && datasets.data && datasets.data.total > pageSize && <Pagination page={page} pageSize={pageSize} total={datasets.data.total} onPage={setPage}/>}
     </Panel>
-    <Panel><div className="panel-head"><div><h2>Uploaded datasets</h2><p>{datasets.data ? `${datasets.data.total.toLocaleString()} total · page ${datasets.data.page}` : 'Loading dataset registry.'}</p></div><Button variant="white" size="small" onClick={datasets.refresh} icon={<RefreshCw size={15}/>}>REFRESH</Button></div>
-      {datasets.loading ? <Loading/> : datasets.error ? <ErrorState message={datasets.error} retry={datasets.refresh}/> : datasets.data?.items.length ? <div className="list">{datasets.data.items.map((dataset) => <DatasetRow key={dataset.id} dataset={dataset} onDelete={() => void remove(dataset)}/>)}</div> : <EmptyState title="No datasets registered" message="Upload a source above to inspect its available evidence and begin an analysis."/>}
-      {datasets.data && datasets.data.total > pageSize && <Pagination page={page} pageSize={pageSize} total={datasets.data.total} onPage={setPage}/>}
-    </Panel>
+    {toDelete && <DeleteDialog title={`Delete ${toDelete.original_filename}?`} description="This removes the uploaded copy from DataPrecept. A dataset linked to an analysis is kept. Your original file stays in place." confirm={() => remove(toDelete)} onClose={() => setToDelete(null)}/>}
   </div>
 }
 
-function DatasetRow({ dataset, onDelete }: { dataset: Dataset; onDelete: () => void }) {
+function DatasetRow({ dataset, canManage, onDelete }: { dataset: Dataset; canManage: boolean; onDelete: () => void }) {
   const id = datasetIdOf(dataset)
-  return <div className="list-row"><div className="list-main"><Link className="run-link" to={`/workspace/datasets/${id}`}><strong>{dataset.original_filename}</strong></Link><small><MonoValue>{id}</MonoValue> · {dataset.record_count.toLocaleString()} records · {formatBytes(dataset.size_bytes)} · <DateValue value={dataset.created_at}/></small></div><div className="list-actions"><StatusLabel tone="good">{dataset.validation_status}</StatusLabel><Link className="button white small" to={`/workspace/datasets/${id}`}>INSPECT</Link><button className="button white small" aria-label={`Delete ${dataset.original_filename}`} onClick={onDelete}><Trash2 size={14}/><span>DELETE</span></button></div></div>
+  const valid = dataset.validation_status === 'VALID'
+  return <tr><td><Link to={`/workspace/datasets/${id}`}>{dataset.original_filename}</Link></td><td>{formatBytes(dataset.size_bytes)}</td><td>{dataset.record_count.toLocaleString()}</td>
+    <td><StatusLabel tone={valid ? 'good' : 'review'}>{valid ? 'Ready' : 'Needs attention'}</StatusLabel></td>
+    <td><div className="row-actions">{canManage && valid && <Link className="button white small" to={`/workspace/analysis?datasetId=${encodeURIComponent(id)}`}>Start analysis</Link>}
+      {canManage && <Button variant="white" size="small" aria-label={`Delete ${dataset.original_filename}`} icon={<Trash2 size={15}/>} onClick={onDelete}>Delete</Button>}</div></td></tr>
 }
 
 export function DatasetDetailsPage() {
@@ -156,7 +163,7 @@ export function DatasetDetailsPage() {
   const schemaObject = schema.data
   const sourceFields = schemaObject ? [...new Set([...schemaObject.columns, ...Object.keys(schemaObject.missing_counts)])] : []
   const typeNames: Record<string, string> = {str: 'Text', int: 'Whole number', float: 'Number', bool: 'Boolean'}
-  return <div className="workspace-page"><WorkspaceBreadcrumb label="Dataset details"/><PageHeading eyebrow="DATASET INSPECTION" title={item.original_filename} description="Check the available scores before starting an analysis. Source text stays hidden until you choose to show it." actions={<Link className="button primary" to={`/workspace/analysis?datasetId=${encodeURIComponent(id)}`}>USE DATASET IN ANALYSIS <ArrowRight size={16}/></Link>}/>
+  return <div className="workspace-page"><WorkspaceBreadcrumb label="Dataset details"/><PageHeading eyebrow="DATASET INSPECTION" title={item.original_filename} description="Check the available scores before starting an analysis. Source text stays hidden until you choose to show it." actions={<Link className="button primary" to={`/workspace/analysis?datasetId=${encodeURIComponent(id)}`}>Start analysis <ArrowRight size={16}/></Link>}/>
     <div className="metric-grid"><Metric label="Record count" value={item.record_count.toLocaleString()} note="Validated rows"/><Metric label="Source size" value={formatBytes(item.size_bytes)} note="Original uploaded bytes"/><Metric label="Validation" value={item.validation_status} note="Backend result" tone="highlight"/><Metric label="Available scores" value={item.available_evidence?.length ?? 0} note={item.available_evidence?.join(', ') || 'None reported'} tone="coral"/></div>
     <Panel><div className="panel-head"><div><h2>Dataset preview</h2><p>At most 10 rows are shown here. Check that the rows and scores match your file.</p></div><label className="toggle-label"><input type="checkbox" checked={includeText} onChange={(event) => setIncludeText(event.target.checked)}/> Show source text</label></div>{includeText && <Notice tone="warning"><p>Source text may contain offensive or sensitive material.</p></Notice>}{preview.loading ? <Loading/> : preview.error ? <ErrorState message={preview.error} retry={preview.refresh}/> : preview.data?.items.length ? <div className="table-wrap mt-16" tabIndex={0} role="region" aria-label="Dataset preview"><table className="data-table"><thead><tr><th>Record ID</th><th>Previous label</th><th>Scores</th>{includeText && <th>Source text</th>}</tr></thead><tbody>{preview.data.items.map((record, index) => <tr key={String(record.record_id ?? index)}><td className="record-id">{String(record.record_id ?? 'NOT_AVAILABLE')}</td><td>{String(record.previous_label ?? '—')}</td><td className="mono">{formatValue(record.scores ?? Object.fromEntries(Object.entries(record).filter(([k]) => ['toxicity','severe_toxicity','obscene','threat','insult','identity_attack','sexual_explicit'].includes(k))))}</td>{includeText && <td className="source-text">{String(record.text ?? '')}</td>}</tr>)}</tbody></table></div> : <EmptyState title="Preview unavailable" message="No preview records were returned by the backend."/>}</Panel>
     <details className="panel policy-setup mt-16">
@@ -176,7 +183,12 @@ export function DatasetDetailsPage() {
 
 function EvidencePair({ label, value }: { label: string; value: string }) { return <div className="evidence-item"><strong>{label}</strong><code>{value}</code></div> }
 function formatValue(value: unknown): string { return typeof value === 'string' ? value : JSON.stringify(value) }
-function formatBytes(value: number): string { if (value < 1024) return `${value} B`; if (value < 1024*1024) return `${(value/1024).toFixed(1)} KiB`; return `${(value/1024/1024).toFixed(2)} MiB` }
+function formatBytes(value: number): string {
+  if (value < 1024) return `${value} B`
+  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KiB`
+  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(2)} MiB`
+  return `${Number((value / 1024 ** 3).toFixed(2))} GiB`
+}
 function Pagination({ page, pageSize, total, onPage }: { page:number; pageSize:number; total:number; onPage:(page:number)=>void }) { return <div className="pagination"><span>Page {page} · {total.toLocaleString()} total</span><div><Button variant="white" size="small" disabled={page<=1} onClick={()=>onPage(page-1)}>PREVIOUS</Button><Button variant="white" size="small" disabled={page*pageSize>=total} onClick={()=>onPage(page+1)}>NEXT</Button></div></div> }
 
 export function GuidelinesPage() {
@@ -211,7 +223,7 @@ export function GuidelinesPage() {
     const rule = ruleType === 'numerical_threshold'
       ? { field, operator, threshold: Number(threshold) }
       : { rules: [{ field, operator, threshold: Number(threshold) }, { field: secondField, operator: secondOperator, threshold: Number(secondThreshold) }] }
-    const guideline: Guideline = { guideline_id: guidelineId.trim(), version: version.trim(), target_attribute: target, title: title.trim(), description: description.trim(), rule_type: ruleType, rule, missing_value_policy: 'not_evaluable', uncertain_case_policy: 'not_evaluable', change_rationale: rationale.trim(), provenance: { origin: 'TruthLENS local operator configuration' }, experimental_status: 'EXPERIMENTAL_NOT_HISTORICAL' }
+    const guideline: Guideline = { guideline_id: guidelineId.trim(), version: version.trim(), target_attribute: target, title: title.trim(), description: description.trim(), rule_type: ruleType, rule, missing_value_policy: 'not_evaluable', uncertain_case_policy: 'not_evaluable', change_rationale: rationale.trim(), provenance: { origin: 'DataPrecept local operator configuration' }, experimental_status: 'EXPERIMENTAL_NOT_HISTORICAL' }
     try { const result = await api<{ sha256: string }>(apiPath.guidelines, { method: 'POST', body: { guideline } }); setNotice({ tone:'success', text:`Guideline registered. SHA-256 ${result.sha256.slice(0,16)}…` }); setGuidelineId(''); setVersion('v1'); setTitle(''); setDescription(''); setRationale(''); list.refresh() }
     catch (error) { setNotice({ tone:'error', text:error instanceof Error ? error.message : 'Guideline registration failed.' }) }
     finally { setRegisterBusy(false) }

@@ -4,14 +4,12 @@ import { Activity, BookOpen, ChevronRight, Database, FileDown, GitCompareArrows,
 import { api, apiPath } from '../../services/api/client'
 
 const publicLinks = [
-  { label: 'PRODUCT', to: '/' },
-  { label: 'HOW IT WORKS', to: '/#workflow' },
-  { label: 'METHODOLOGY', to: '/methodology' },
-  { label: 'DOCUMENTATION', to: '/docs' },
+  { label: 'Overview', to: '/' },
+  { label: 'Help', to: '/docs' },
 ]
 
 export function Wordmark() {
-  return <span className="wordmark" aria-label="TruthLENS"><span>TruthLENS</span></span>
+  return <span className="wordmark">DataPrecept</span>
 }
 
 export function PublicHeader() {
@@ -23,7 +21,7 @@ export function PublicHeader() {
     }}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <div className="wrap public-nav">
-        <Link to="/" aria-label="TruthLENS home"><Wordmark /></Link>
+        <Link to="/" aria-label="DataPrecept home"><Wordmark /></Link>
         <nav className="public-links" aria-label="Main navigation">
           {publicLinks.map((item) => item.to.includes('#')
             ? <a key={item.to} className="nav-button" href={item.to} onClick={() => setOpen(false)}>{item.label}</a>
@@ -45,19 +43,21 @@ export function PublicHeader() {
 const workspaceLinks = [
   { label: 'Overview', to: '/workspace', icon: Home, end: true, keywords: 'home workspace' },
   { label: 'Datasets', to: '/workspace/datasets', icon: Database, keywords: 'upload csv jsonl file preview' },
+  { label: 'Analysis', to: '/workspace/analysis', icon: Activity, keywords: 'new start preset' },
+  { label: 'Review', to: '/workspace/review', icon: ShieldCheck, keywords: 'queue approve evidence decision' },
+  { label: 'History', to: '/workspace/runs', icon: History, keywords: 'results previous runs' },
+  { label: 'Help', to: '/docs', icon: BookOpen, keywords: 'guide instructions documentation' },
+]
+const searchableTools = [...workspaceLinks,
+  { label: 'Downloads', to: '/workspace/exports', icon: FileDown, keywords: 'export patch approved' },
   { label: 'Policies', to: '/workspace/guidelines', icon: GitCompareArrows, keywords: 'rules guidelines compare' },
-  { label: 'Impact analysis', to: '/workspace/analysis', icon: Activity, keywords: 'new start preset' },
-  { label: 'Run history', to: '/workspace/runs', icon: History, keywords: 'results previous runs' },
-  { label: 'Human review', to: '/workspace/review', icon: ShieldCheck, keywords: 'queue approve evidence decision' },
-  { label: 'Downloads', to: '/workspace/exports', icon: FileDown, keywords: 'export patch approved csv' },
-  { label: 'Documentation', to: '/docs', icon: BookOpen, keywords: 'help guide instructions' },
 ]
 
 function ToolSearch() {
   const [value, setValue] = useState('')
   const navigate = useNavigate()
   const query = value.trim().toLowerCase()
-  const matches = query ? workspaceLinks.filter(tool =>
+  const matches = query ? searchableTools.filter(tool =>
     query.split(/\s+/).every(word => (tool.label.toLowerCase() + ' ' + tool.keywords).includes(word))) : []
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -93,8 +93,18 @@ export function WorkspaceLayout() {
   const [online, setOnline] = useState<boolean | null>(null)
   useEffect(() => {
     const controller = new AbortController()
-    api<{ status: string }>(apiPath.health, { signal: controller.signal, timeoutMs: 5000 }).then(() => setOnline(true)).catch(() => setOnline(false))
-    return () => controller.abort()
+    let timer = 0
+    async function checkConnection() {
+      try {
+        await api<{ status: string }>(apiPath.health, { signal: controller.signal, timeoutMs: 5000 })
+        if (!controller.signal.aborted) setOnline(true)
+      } catch {
+        if (!controller.signal.aborted) setOnline(false)
+      }
+      if (!controller.signal.aborted) timer = window.setTimeout(() => void checkConnection(), 5000)
+    }
+    void checkConnection()
+    return () => { controller.abort(); window.clearTimeout(timer) }
   }, [])
   return <div className="site-shell" onKeyDown={(event) => {
     if (event.key === 'Escape' && menuOpen && !event.defaultPrevented) {
@@ -106,7 +116,7 @@ export function WorkspaceLayout() {
     <header className="workspace-top">
       <div className="workspace-top-left">
         <button ref={menuToggle} className="hamburger" type="button" aria-label="Toggle workspace navigation" aria-expanded={menuOpen} aria-controls="workspace-sidebar" onClick={() => setMenuOpen((v) => !v)}>{menuOpen ? <X /> : <Menu />}</button>
-        <Link to="/workspace" aria-label="TruthLENS workspace home"><Wordmark /></Link>
+        <Link to="/workspace" aria-label="DataPrecept workspace home"><Wordmark /></Link>
       </div>
       <div className="workspace-top-right">
         <ToolSearch />
@@ -116,10 +126,7 @@ export function WorkspaceLayout() {
     <div className="workspace-grid">
       {menuOpen && <button className="mobile-sidebar-overlay" aria-label="Close workspace menu" tabIndex={-1} type="button" onClick={() => { setMenuOpen(false); menuToggle.current?.focus() }} />}
       <aside id="workspace-sidebar" className={`sidebar ${menuOpen ? 'open' : ''}`} aria-label="Workspace navigation">
-        <p className="sidebar-label">ENGINEERING WORKSPACE</p>
         {workspaceLinks.map(({ label, to, icon: Icon, end }) => <NavLink key={to} end={end} to={to} onClick={() => setMenuOpen(false)} className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}><Icon size={17} aria-hidden="true" /><span>{label}</span></NavLink>)}
-        <hr className="side-divider" />
-        <div className="sidebar-note"><strong>LOCAL OPERATOR TOOL</strong><p className="no-margin mt-16">Analysis scores are rankings, not probabilities. Human review remains required.</p><Link className="run-link" to="/methodology">Read methodology</Link></div>
       </aside>
       <main id="main-content" className="workspace-content" tabIndex={-1} ref={main}><Outlet /></main>
     </div>
@@ -131,7 +138,7 @@ export function PublicLayout() {
 }
 
 export function PublicFooter() {
-  return <footer className="footer"><div className="wrap footer-row"><div><Link to="/" aria-label="TruthLENS home"><Wordmark /></Link><p className="footer-note">Compare labeling rules and review the changes they suggest.</p></div><nav className="footer-links" aria-label="Footer navigation"><Link to="/methodology">Methodology</Link><Link to="/docs">Documentation</Link><Link to="/workspace">Workspace</Link><a href="http://127.0.0.1:8000/docs" target="_blank" rel="noreferrer">Backend API</a></nav></div></footer>
+  return <footer className="footer"><div className="wrap footer-row"><Link to="/" aria-label="DataPrecept home"><Wordmark /></Link><nav className="footer-links" aria-label="Footer navigation"><Link to="/methodology">Methodology</Link><Link to="/docs">Help</Link><Link to="/workspace">Workspace</Link></nav></div></footer>
 }
 
 export function WorkspaceBreadcrumb({ label }: { label: string }) {

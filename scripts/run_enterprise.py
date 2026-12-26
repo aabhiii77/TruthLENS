@@ -1,4 +1,4 @@
-"""Launch the authenticated shared workspace API through loopback or local TLS."""
+"""Launch the authenticated DataPrecept workspace API through loopback or local TLS."""
 
 import argparse
 import json
@@ -50,6 +50,7 @@ def main():
         )
     except (OSError, TypeError, ValueError, KeyError, AttributeError):
         parser.error("enterprise startup configuration or credential files are invalid")
+    logging.getLogger("truthlens").info("DataPrecept workspace API starting on loopback port %s", args.port)
     uvicorn.run(
         app,
         host="127.0.0.1",

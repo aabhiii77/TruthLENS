@@ -50,6 +50,21 @@ def wait_complete(client, run_id):
     raise AssertionError("analysis did not finish")
 
 
+def test_default_standalone_api_uses_local_limits_and_indexed_durable_processing(tmp_path):
+    app = create_app(tmp_path)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        allowed = client.get("/api/v1/capabilities")
+        assert allowed.status_code == 200
+        assert allowed.json()["upload_limits"] == {
+            "max_upload_bytes": 25 * 1024**2, "max_records": 50_000, "max_text_characters": 10_000,
+        }
+        assert app.state.config["streaming_enabled"] is True
+        assert app.state.config["durable_jobs"] is True
+        public = client.get("/api/v1/datasets", headers={"Host": "example.invalid"})
+        assert public.status_code == 400
+        assert public.json()["error_code"] == "HOST_NOT_ALLOWED"
+
+
 def test_upload_to_analysis_review_export_and_persistence(tmp_path):
     app = create_app(tmp_path)
     old = {"guideline_id":"demo_toxicity_v1","version":"v1","target_attribute":"toxicity","title":"old","description":"old rule","rule_type":"numerical_threshold","rule":{"field":"toxicity","operator":">=","threshold":0.5},"missing_value_policy":"not_evaluable","uncertain_case_policy":"not_evaluable","change_rationale":"test baseline","provenance":{"origin":"software fixture"},"experimental_status":"EXPERIMENTAL_NOT_HISTORICAL"}
@@ -87,7 +102,7 @@ def test_upload_to_analysis_review_export_and_persistence(tmp_path):
             assert downloaded.headers["content-type"] == expected_type
             expected_name = "results.jsonl" if export_type.endswith(".jsonl") else export_type
             assert downloaded.headers["content-disposition"] == (
-                f'attachment; filename="truthlens-{run_id}-{expected_name}"'
+                f'attachment; filename="dataprecept-{run_id}-{expected_name}"'
             )
         result = client.get(f"/api/v1/analyses/{run_id}/results").json()["items"][0]
         assert result["calibrated_probability"] is None
@@ -107,6 +122,9 @@ def test_upload_to_analysis_review_export_and_persistence(tmp_path):
         assert patch.status_code == 200
         patch_rows = list(csv.DictReader(io.StringIO(patch.content.decode("utf-8-sig"))))
         assert [item["record_id"] for item in patch_rows] == ["r-1"]
+        assert client.get(f"/api/v1/analyses/{run_id}/review-progress").json() == {
+            "total": 2, "pending": 0, "completed": 2, "approved": 1, "deferred": 0,
+        }
         proposal_csv = client.get(f"/api/v1/analyses/{run_id}/exports/migration_proposals.csv")
         assert b"'=2+2" in proposal_csv.content
         assert client.get(f"/api/v1/analyses/{run_id}/reviews").json()["items"]

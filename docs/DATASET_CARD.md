@@ -1,4 +1,4 @@
-# TruthLENS dataset card
+# DataPrecept dataset card
 
 The controlled benchmark uses the default `google/civil_comments` dataset at revision `f2970eb3a55777454c94069077cc8d9b5866312d`. Civil Comments archived public comments from English-language news sites in 2015–2017. Jigsaw added annotation attributes. The sources identify CC0 1.0. Public comments can contain offensive or identifying content. Avoid reproducing raw text in reports or release assets. [Dataset card](https://huggingface.co/datasets/google/civil_comments) · [TensorFlow provenance](https://www.tensorflow.org/datasets/catalog/civil_comments)
 

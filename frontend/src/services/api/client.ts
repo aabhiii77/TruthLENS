@@ -49,7 +49,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
         const decoded = JSON.parse(bodyText) as ApiErrorBody & { detail?: ApiErrorBody }
         parsed = decoded.detail ?? decoded
       } catch {
-        parsed = { error_code: 'HTTP_ERROR', message: bodyText || response.statusText }
+        parsed = { error_code: 'HTTP_ERROR', message: [502, 503, 504].includes(response.status)
+          ? 'The workspace service is temporarily unavailable. Try again in a moment.'
+          : bodyText || response.statusText }
       }
       throw new ApiError(response.status, parsed)
     }
@@ -69,7 +71,7 @@ export function uploadDataset<T>(body: FormData, progress: (value: number) => vo
     xhr.timeout = 30 * 60 * 1000
     headers.forEach((value, key) => xhr.setRequestHeader(key, value))
     xhr.upload.onprogress = event => {
-      if (event.lengthComputable) progress(Math.round(event.loaded / event.total * 100))
+      if (event.lengthComputable && event.total > 0) progress(Math.min(99, Math.floor(event.loaded / event.total * 100)))
     }
     xhr.upload.onload = () => progress(100)
     const abort = () => xhr.abort()
@@ -94,11 +96,11 @@ type FilePicker = (options: { suggestedName: string }) => Promise<{
   createWritable: () => Promise<WritableStream<Uint8Array>>
 }>
 
-export async function download(path: string, filename: string, signal?: AbortSignal) {
+export async function download(path: string, filename: string, signal?: AbortSignal, preferFilePicker = true) {
   const url = BASE + path
   const picker = (window as Window & { showSaveFilePicker?: FilePicker }).showSaveFilePicker
   let file = null
-  if (picker) {
+  if (picker && preferFilePicker) {
     try {
       file = await picker.call(window, { suggestedName: filename })
     } catch (error) {
@@ -109,15 +111,41 @@ export async function download(path: string, filename: string, signal?: AbortSig
   }
   const response = await fetch(url, { signal, headers: workspaceHeaders(url) })
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as ApiErrorBody
-    throw new ApiError(response.status, body)
+    const body = (await response.json().catch(() => ({}))) as Partial<ApiErrorBody> & { detail?: ApiErrorBody }
+    throw new ApiError(response.status, body.detail ?? {
+      error_code: body.error_code ?? 'DOWNLOAD_FAILED',
+      message: body.message ?? 'The download failed. Try it again.',
+    })
   }
   if (file && response.body) {
     const output = await file.createWritable()
     await response.body.pipeTo(output, {signal})
     return
   }
-  const blob = await response.blob()
+  const maximum = 32 * 1024 ** 2
+  const message = picker && !preferFilePicker
+    ? 'This file is too large for a standard download. Choose the option to stream it to disk.'
+    : 'This file is too large for a standard download. Open the workspace in a browser with direct file saving to stream it to disk.'
+  if (Number(response.headers.get('Content-Length')) > maximum) {
+    await response.body?.cancel()
+    throw new Error(message)
+  }
+  const reader = response.body?.getReader()
+  const chunks: BlobPart[] = []
+  let bytes = 0
+  if (reader) {
+    try {
+      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+        bytes += part.value.byteLength
+        if (bytes > maximum) {
+          await reader.cancel()
+          throw new Error(message)
+        }
+        chunks.push(new Uint8Array(part.value))
+      }
+    } finally { reader.releaseLock() }
+  }
+  const blob = new Blob(chunks, { type: response.headers.get('Content-Type') ?? '' })
   const objectUrl = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = objectUrl
@@ -146,6 +174,7 @@ export const apiPath = {
   summary: (id: string) => `/analyses/${encodeURIComponent(id)}/summary`,
   results: (id: string) => `/analyses/${encodeURIComponent(id)}/results`,
   reviewQueue: (id: string) => `/analyses/${encodeURIComponent(id)}/review-queue`,
+  reviewProgress: (id: string) => `/analyses/${encodeURIComponent(id)}/review-progress`,
   reviews: (id: string) => `/analyses/${encodeURIComponent(id)}/reviews`,
   exportList: (id: string) => `/analyses/${encodeURIComponent(id)}/exports`,
   exportFile: (id: string, type: ExportType) => `/analyses/${encodeURIComponent(id)}/exports/${encodeURIComponent(type)}`,

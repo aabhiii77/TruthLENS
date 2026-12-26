@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import io
 from itertools import islice
@@ -26,7 +26,7 @@ from typing import Annotated, Any, Literal
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator
 
@@ -409,6 +409,7 @@ ReviewStatusValue = Literal[
 
 
 class AnalysisListItemResponse(BaseModel):
+    dataset_name: str | None = None
     id: str
     status: AnalysisStatus
     mode: Literal["AUTO", "EXACT", "ML_SETTING_1", "ML_SETTING_2", "REVIEW_ONLY"]
@@ -467,7 +468,7 @@ class ApiErrorResponse(BaseModel):
 
 
 API_ERROR_RESPONSES = {
-    status: {"model": ApiErrorResponse, "description": "TruthLens API error response"}
+    status: {"model": ApiErrorResponse, "description": "DataPrecept API error response"}
     for status in (400, 404, 409, 413, 415, 422, 429, 500)
 }
 
@@ -512,6 +513,7 @@ class ReviewBudgetResponse(BaseModel):
 
 
 class RunSummaryResponse(BaseModel):
+    review_candidate_records: int | None = None
     total_submitted_records: int
     structurally_valid_records: int
     invalid_records: int
@@ -597,6 +599,14 @@ class ReviewQueueResponse(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class ReviewProgressResponse(BaseModel):
+    total: int = Field(ge=0)
+    pending: int = Field(ge=0)
+    completed: int = Field(ge=0)
+    approved: int = Field(ge=0)
+    deferred: int = Field(ge=0)
 
 
 class ReviewWriteResponse(BaseModel):
@@ -860,6 +870,9 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
             raise ValueError("raising streaming limits requires experimental opt-in and dedicated storage")
     if not 1 <= cfg.get("max_active_analysis_jobs", 1) <= 4:
         raise ValueError("max_active_analysis_jobs must be within 1..4")
+    for key in ("dataset_delete_retention_days", "run_delete_retention_days"):
+        if type(cfg.get(key, 0)) is not int or not 0 <= cfg.get(key, 0) <= 36500:
+            raise ValueError(f"{key} must be an integer within 0..36500")
     storage = Path(
         storage_dir or os.environ.get("TRUTHLENS_API_STORAGE") or data_directory() / "api_storage"
     ).resolve()
@@ -882,6 +895,7 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
     scratch_limit = cfg.get("export_scratch_bytes", 0)
     scratch_dir = storage / "export-scratch"
     export_slots = BoundedSemaphore(1)
+    original_slots = BoundedSemaphore(1)
 
     def admit_output(active):
         reserved = (active + 1) * output_limit + scratch_limit
@@ -905,6 +919,20 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
                 run_id TEXT PRIMARY KEY REFERENCES analysis_runs(id), detected_at TEXT NOT NULL
             )
         """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS resource_deletions (
+                kind TEXT NOT NULL, resource_id TEXT NOT NULL, actor TEXT NOT NULL,
+                deleted_at TEXT NOT NULL, request_key TEXT UNIQUE, cleaned_at TEXT,
+                PRIMARY KEY (kind, resource_id)
+            )
+        """)
+        db.execute("""
+            CREATE TRIGGER IF NOT EXISTS deny_retired_analysis_request BEFORE INSERT ON analysis_runs
+            WHEN EXISTS (SELECT 1 FROM resource_deletions WHERE request_key=NEW.idempotency_key)
+            BEGIN SELECT RAISE(ABORT, 'analysis request already retired'); END
+        """)
+        for row in db.all("SELECT kind,resource_id FROM resource_deletions WHERE cleaned_at IS NULL"):
+            await run_in_threadpool(clean_deleted, row["kind"], row["resource_id"])
         dispatcher = None
         if jobs:
             db.execute(
@@ -945,9 +973,9 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
             app.state.ready = False
 
     app = FastAPI(
-        title="TruthLens API",
+        title="DataPrecept API",
         version=API_VERSION,
-        description="Local annotation impact analysis API.",
+        description="Dataset governance and policy impact analysis API.",
         lifespan=lifespan,
     )
     app.state.db, app.state.storage, app.state.config, app.state.futures = db, storage, cfg, futures
@@ -1102,8 +1130,41 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         return row
 
     def quarantine(run_id):
-        db.execute("INSERT OR IGNORE INTO run_quarantine VALUES (?,?)", (run_id, utcnow()))
+        db.execute("INSERT OR IGNORE INTO run_quarantine SELECT id,? FROM analysis_runs WHERE id=?",
+                   (utcnow(), run_id))
         logger.error("analysis integrity alert run_id=%s", run_id)
+
+    def clean_deleted(kind, ident):
+        if db.one("SELECT 1 FROM resource_deletions WHERE kind=? AND resource_id=? AND cleaned_at IS NOT NULL",
+                  (kind, ident)):
+            return True
+        folder = None
+        try:
+            folder = _safe_storage_path(storage / kind, str(uuid.UUID(ident)))
+            shutil.rmtree(folder)
+        except FileNotFoundError:
+            if folder is not None and folder.exists():
+                return False
+        except (OSError, ValueError):
+            logger.warning("deletion cleanup pending kind=%s resource_id=%s", kind, ident)
+            return False
+        db.execute("UPDATE resource_deletions SET cleaned_at=? WHERE kind=? AND resource_id=?",
+                   (utcnow(), kind, ident))
+        return True
+
+    def removal_response(kind, ident):
+        return Response(status_code=204) if clean_deleted(kind, ident) else JSONResponse(
+            {"cleanup_pending": True}, status_code=202,
+        )
+
+    def retain_until(row, timestamp, setting):
+        since = datetime.fromisoformat(row[timestamp] or row["created_at"])
+        if datetime.now(timezone.utc) < since + timedelta(days=cfg.get(setting, 0)):
+            error("RETENTION_ACTIVE", "The workspace retention period has not ended", 409)
+
+    def record_deletion(conn, request, kind, ident, key=None):
+        conn.execute("INSERT INTO resource_deletions VALUES (?,?,?,?,?,NULL)",
+                     (kind, ident, getattr(request.state, "enterprise_actor", "local-operator"), utcnow(), key))
 
     def guideline(ident):
         row = resource("guidelines", ident)
@@ -1591,14 +1652,22 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
             await file.close()
 
     @app.get("/api/v1/datasets", response_model=DatasetListResponse)
-    def list_datasets(page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
+    def list_datasets(page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+                      q: str = Query("", max_length=255), validation: Literal["", "valid", "other"] = ""):
         if page_size > cfg["max_page_size"]:
             error("PAGE_SIZE_LIMIT", "Requested page size exceeds the configured maximum", 422)
-        rows = db.all(
-            "SELECT id,original_filename,sha256,size_bytes,record_count,validation_status,created_at FROM datasets ORDER BY created_at,id LIMIT ? OFFSET ?",
-            (page_size, page_size * (page - 1)),
-        )
-        total = db.one("SELECT COUNT(*) AS n FROM datasets")["n"]
+        filters = (q.strip(), validation, validation)
+        predicate = (" WHERE instr(lower(original_filename), lower(?)) > 0"
+                     " AND (?!='valid' OR validation_status='VALID')"
+                     " AND (?!='other' OR validation_status!='VALID')")
+        with db.transaction() as conn:
+            conn.execute("BEGIN")
+            rows = [dict(row) for row in conn.execute(
+                "SELECT id,original_filename,sha256,size_bytes,record_count,validation_status,created_at FROM datasets"
+                + predicate + " ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+                (*filters, page_size, page_size * (page - 1)),
+            )]
+            total = conn.execute("SELECT COUNT(*) FROM datasets" + predicate, filters).fetchone()[0]
         return {"items": rows, "total": total, "page": page, "page_size": page_size}
 
     @app.get("/api/v1/datasets/{dataset_id}", response_model=DatasetDetailResponse)
@@ -1675,25 +1744,23 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         }
 
     @app.delete("/api/v1/datasets/{dataset_id}", status_code=204)
-    def delete_dataset(dataset_id: str):
-        resource("datasets", dataset_id)
-        active = db.one(
-            "SELECT id FROM analysis_runs WHERE dataset_id=? AND status IN ('QUEUED','VALIDATING','RUNNING') LIMIT 1",
-            (dataset_id,),
-        )
-        if active:
-            error("ACTIVE_ANALYSIS_CONFLICT", "Dataset is used by an active analysis", 409)
-        dependent = db.one("SELECT id FROM analysis_runs WHERE dataset_id=? LIMIT 1", (dataset_id,))
-        if dependent:
-            error(
-                "ANALYSIS_HISTORY_EXISTS",
-                "Dataset retained because analysis history references it",
-                409,
-            )
-        folder = _safe_storage_path(storage / "datasets", dataset_id)
-        db.execute("DELETE FROM datasets WHERE id=?", (dataset_id,))
-        shutil.rmtree(folder, ignore_errors=False)
-        return Response(status_code=204)
+    def delete_dataset(dataset_id: str, request: Request):
+        with db.transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM datasets WHERE id=?", (dataset_id,)).fetchone()
+            if row:
+                retain_until(row, "created_at", "dataset_delete_retention_days")
+                if conn.execute("SELECT 1 FROM analysis_runs WHERE dataset_id=? AND status IN "
+                                "('QUEUED','VALIDATING','RUNNING')", (dataset_id,)).fetchone():
+                    error("ACTIVE_ANALYSIS_CONFLICT", "Dataset is used by an active analysis", 409)
+                if conn.execute("SELECT 1 FROM analysis_runs WHERE dataset_id=?", (dataset_id,)).fetchone():
+                    error("ANALYSIS_HISTORY_EXISTS", "Remove eligible analyses before deleting this dataset", 409)
+                record_deletion(conn, request, "datasets", dataset_id)
+                conn.execute("DELETE FROM datasets WHERE id=?", (dataset_id,))
+            elif not conn.execute("SELECT 1 FROM resource_deletions WHERE kind='datasets' AND resource_id=?",
+                                  (dataset_id,)).fetchone():
+                error("RESOURCE_NOT_FOUND", "Dataset was not found", 404)
+        return removal_response("datasets", dataset_id)
 
     @app.get("/api/v1/policy-presets", response_model=PolicyPresetList)
     def list_policy_presets():
@@ -1866,6 +1933,8 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         old, _ = guideline(body.previous_guideline_id)
         new, _ = guideline(body.updated_guideline_id)
         if idempotency_key:
+            if db.one("SELECT 1 FROM resource_deletions WHERE request_key=?", (idempotency_key,)):
+                error("ANALYSIS_DELETED", "This request previously created a deleted analysis", 409)
             existing = db.one(
                 "SELECT * FROM analysis_runs WHERE idempotency_key=?", (idempotency_key,)
             )
@@ -2005,6 +2074,10 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
                 identity=job_identity(ds, old, new, body.mode, budget) if jobs else None,
             )
         except sqlite3.IntegrityError:
+            if not db.one("SELECT 1 FROM datasets WHERE id=?", (body.dataset_id,)):
+                error("RESOURCE_NOT_FOUND", "Dataset was not found", 404)
+            if idempotency_key and db.one("SELECT 1 FROM resource_deletions WHERE request_key=?", (idempotency_key,)):
+                error("ANALYSIS_DELETED", "This request previously created a deleted analysis", 409)
             if idempotency_key and db.one(
                 "SELECT 1 FROM analysis_runs WHERE idempotency_key=?", (idempotency_key,)
             ):
@@ -2025,7 +2098,9 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         if page_size > cfg["max_page_size"]:
             error("PAGE_SIZE_LIMIT", "Requested page size exceeds the configured maximum", 422)
         rows = db.all(
-            "SELECT id,status,mode,dataset_id,created_at,started_at,completed_at FROM analysis_runs ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            "SELECT a.id,a.status,a.mode,a.dataset_id,a.created_at,a.started_at,a.completed_at,"
+            "d.original_filename AS dataset_name FROM analysis_runs a JOIN datasets d ON a.dataset_id=d.id "
+            "ORDER BY a.created_at DESC,a.id LIMIT ? OFFSET ?",
             (page_size, page_size * (page - 1)),
         )
         total = db.one("SELECT COUNT(*) AS n FROM analysis_runs")["n"]
@@ -2065,6 +2140,56 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         dsrow = db.one("SELECT record_count FROM datasets WHERE id=?", (dataset_id,))
         return dsrow["record_count"] if dsrow else None
 
+    @app.delete("/api/v1/analyses/{run_id}", status_code=204, responses=API_ERROR_RESPONSES)
+    def delete_analysis(run_id: str, request: Request):
+        with db.transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            run = conn.execute("SELECT * FROM analysis_runs WHERE id=?", (run_id,)).fetchone()
+            if run:
+                if run["status"] != "COMPLETED":
+                    error("ANALYSIS_NOT_COMPLETED", "Only completed analyses can be deleted here", 409)
+                retain_until(run, "completed_at", "run_delete_retention_days")
+                if conn.execute("SELECT 1 FROM run_quarantine WHERE run_id=?", (run_id,)).fetchone():
+                    error("ARTIFACT_QUARANTINED", "An isolated analysis is retained for integrity review", 409)
+                if conn.execute("SELECT 1 FROM review_decisions WHERE run_id=?", (run_id,)).fetchone():
+                    error("REVIEW_HISTORY_EXISTS", "This analysis is retained because it contains review decisions", 409)
+                if conn.execute("SELECT 1 FROM analysis_runs WHERE parent_run_id=?", (run_id,)).fetchone():
+                    error("ANALYSIS_DEPENDENCY_EXISTS", "A retry references this analysis", 409)
+                record_deletion(conn, request, "runs", run_id, run["idempotency_key"])
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE name='analysis_jobs'").fetchone():
+                    conn.execute("DELETE FROM analysis_jobs WHERE run_id=?", (run_id,))
+                conn.execute("DELETE FROM analysis_artifacts WHERE run_id=?", (run_id,))
+                conn.execute("DELETE FROM analysis_runs WHERE id=?", (run_id,))
+            elif not conn.execute("SELECT 1 FROM resource_deletions WHERE kind='runs' AND resource_id=?",
+                                  (run_id,)).fetchone():
+                error("RESOURCE_NOT_FOUND", "Analysis was not found", 404)
+        return removal_response("runs", run_id)
+
+    @app.get("/api/v1/analyses/{run_id}/original-record", responses=API_ERROR_RESPONSES)
+    def original_record(run_id: str, record_id: str = Query(..., min_length=1, max_length=256)) -> dict[str, str | None]:
+        run = resource("analysis_runs", run_id)
+        if run["status"] != "COMPLETED":
+            error("ANALYSIS_NOT_COMPLETED", "Source content is available after completion", 409)
+        dataset = resource("datasets", run["dataset_id"])
+        source = _safe_storage_path(storage / "datasets", dataset["id"], dataset["storage_ref"])
+        mapping = json.loads(dataset["mapping_json"])
+        if not original_slots.acquire(blocking=False):
+            error("WORKSPACE_BUSY", "Another source lookup is in progress. Try again shortly", 429)
+        try:
+            if file_sha(source) != dataset["sha256"]:
+                error("SOURCE_INTEGRITY_FAILURE", "The source file could not be verified", 409)
+            # The checksum anchors the already validated upload. For CSV, skip
+            # row normalization until its source ID matches the requested ID.
+            with open_records(source, mapping, cfg, record_id=record_id) as (records, _):
+                for record in records:
+                    if record["record_id"] == record_id:
+                        return {"text": record.get("text"), "record_id": record_id}
+        except FileNotFoundError:
+            error("RESOURCE_NOT_FOUND", "The source file was not found", 404)
+        finally:
+            original_slots.release()
+        error("RECORD_NOT_FOUND", "Record was not found in the source dataset", 404)
+
     @app.get(
         "/api/v1/analyses/{run_id}/summary",
         response_model=RunSummaryResponse,
@@ -2074,7 +2199,12 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         row = resource("analysis_runs", run_id)
         if row["status"] != "COMPLETED":
             error("ANALYSIS_NOT_COMPLETED", "Summary is available after successful completion", 409)
-        return json.loads(row["summary_json"])
+        summary = json.loads(row["summary_json"])
+        if "review_candidate_records" not in summary:
+            audit = json.loads(read_verified_artifact(run_id, "engine_audit.json"))
+            if "review_queue_count" in audit:
+                summary["review_candidate_records"] = summary["proposed_migration_count"] + audit["review_queue_count"]
+        return summary
 
     def read_verified_artifact(run_id, name):
         row = resource("analysis_runs", run_id)
@@ -2119,6 +2249,17 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         except (IndexIntegrityError, sqlite3.DatabaseError, FileNotFoundError, ValueError, KeyError, TypeError):
             quarantine(run_id)
             error("ARTIFACT_INTEGRITY_FAILURE", "Analysis artifact failed integrity validation", 500)
+
+    @app.get(
+        "/api/v1/analyses/{run_id}/review-progress",
+        response_model=ReviewProgressResponse | None,
+        responses=API_ERROR_RESPONSES,
+    )
+    def review_progress(run_id: str):
+        if resource("analysis_runs", run_id)["status"] != "COMPLETED":
+            error("ANALYSIS_NOT_COMPLETED", "Review progress is available after completion", 409)
+        with indexed(run_id) as store:
+            return store.review_progress(run_id) if store else None
 
     @app.get(
         "/api/v1/analyses/{run_id}/results",
@@ -2478,7 +2619,7 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
         name = "results.jsonl" if export_type == "impact_results.jsonl" else export_type
         return VerifiedExportResponse(
             blocks(), media_type=_export_media_type(export_type),
-            headers={"Content-Disposition": f'attachment; filename="truthlens-{run_id}-{name}"',
+            headers={"Content-Disposition": f'attachment; filename="dataprecept-{run_id}-{name}"',
                      "Content-Length": str(size), "X-Content-SHA256": sha},
         )
 
@@ -2602,7 +2743,7 @@ def create_app(storage_dir: str | Path | None = None, *, config: dict | None = N
             media_type=_export_media_type(export_type),
             headers={
                 "Content-Disposition": (
-                    f'attachment; filename="truthlens-{run_id}-'
+                    f'attachment; filename="dataprecept-{run_id}-'
                     f'{"results.jsonl" if export_type == "impact_results.jsonl" else export_type}"'
                 )
             },
@@ -2693,6 +2834,8 @@ def _summary(audit, counts, total, budget, duration):
         "deferred_mandatory_review_records": counts.deferred_mandatory,
         "unreviewed_records": routing["REVIEW:DEFERRED_BY_BUDGET"] + routing["REVIEW:UNRESOLVED_NOT_SELECTED"],
         "proposed_migration_count": audit["proposed_migration_count"],
+        # Proposal and review queue artifacts are mutually exclusive by record.
+        "review_candidate_records": audit["proposed_migration_count"] + audit["review_queue_count"],
         "requested_review_budget": budget,
         "actual_review_workload": selected,
         "review_workload_reduction": budget_result.get("workload_reduction"),

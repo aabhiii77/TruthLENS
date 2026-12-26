@@ -1,4 +1,4 @@
-"""TruthLens local dataset and annotation impact analysis SDK."""
+"""DataPrecept dataset governance and policy impact SDK."""
 __version__ = "0.1.0"
 
 from truthlens.sdk import (AnalysisResult, TruthLensError, UnsupportedCapabilityError,

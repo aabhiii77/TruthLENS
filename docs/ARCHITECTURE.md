@@ -1,11 +1,11 @@
-# TruthLENS architecture
+# DataPrecept architecture
 
-TruthLens accepts structured records, compares two declarative guideline versions, applies exact numerical rules where required aggregate scores exist, and otherwise can prioritize human review using eligible local model artifacts. Proposals are evidence records; labels are never applied automatically.
+DataPrecept accepts structured records, compares two declarative guideline versions, applies exact numerical rules where required aggregate scores exist, and otherwise can prioritize human review using eligible local model artifacts. Proposals include evidence. A reviewer must approve or assign each exported change.
 
 ```mermaid
 flowchart LR
   User[Local operator] --> SDK[Python SDK]
-  User --> CLI[truthlens CLI]
+  User --> CLI[DataPrecept CLI]
   User --> Web[React / Vite UI]
   SDK --> Schema[Record and guideline validation]
   CLI --> Schema
@@ -43,3 +43,13 @@ flowchart LR
 Package resources contain small rule/config metadata only. Civil Comments samples, SQLite data, model artifacts, predictions, and reviewer records are excluded from package distributions. Model artifact paths must be explicitly trusted; checksums guard file integrity but do not establish that an arbitrary pickle is safe. No models are bundled or downloaded. Controlled numerical transitions do not validate semantic annotation migration.
 
 Review decision and history changes use the API transaction boundary. The engine records missing evidence and unsupported changes as unresolved and can queue mandatory review. Budget allocation keeps ranks from different models separate.
+
+## Compatibility with existing installations
+
+| Surface | Established interface |
+|---|---|
+| Python and automation | `truthlens-dataset-impact` distribution, `truthlens` import and exception types, `truthlens` command. `dataprecept` runs the same CLI. SDK result filenames and default CLI output directory retain their established names. |
+| HTTP | Existing paths, request and response shapes and `X-TruthLENS-Workspace` header. New web export filenames use the DataPrecept name. |
+| Configuration and storage | `TRUTHLENS_*` variables, existing default platform directories, original upload bytes, database names and records, existing audit entries and artifact identities. |
+| Browser | Established local-storage keys keep saved per-workspace policy preferences available on the same origin. |
+| Research and release | Experimental policy provenance, scientific evidence, previously shipped releases, approved manifests and their hashes carry the original names. |

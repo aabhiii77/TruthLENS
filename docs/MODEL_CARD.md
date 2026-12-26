@@ -1,4 +1,4 @@
-# TruthLENS model card
+# DataPrecept model card
 
 **Intended use.** Rank potentially affected records for human review under supported numerical changes. The exact path uses scores when available. The registry limits model use to matching rule signatures. Scores are uncalibrated ranking margins and migration still requires approval.
 

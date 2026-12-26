@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "truthlens-dataset-impact"
 version = "0.1.0"
-description = "Evidence-traceable dataset annotation impact analysis"
+description = "DataPrecept: dataset governance and policy impact analysis"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -23,6 +23,7 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
+dataprecept = "truthlens.command:main"
 truthlens = "truthlens.command:main"
 
 [project.optional-dependencies]

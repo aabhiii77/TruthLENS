@@ -149,6 +149,8 @@ class Workspace:
                 "max_active_analysis_jobs": positive(config, "max_active_analysis_jobs", 1),
                 "max_queued_jobs": positive(config, "max_queued_jobs", 4),
                 "allowed_origins": self.allowed_origins,
+                "dataset_delete_retention_days": config.get("dataset_delete_retention_days", 0),
+                "run_delete_retention_days": config.get("run_delete_retention_days", 0),
             },
         )
         self.gate = asyncio.Lock()
@@ -274,7 +276,7 @@ def permitted(role, method, path):
         return path in {"datasets", "analyses", "guidelines"} or (
             bool(MAINTENANCE.fullmatch(path)) and not path.startswith("datasets/")
         )
-    return method == "DELETE" and bool(re.fullmatch(r"datasets/[^/]+", path))
+    return method == "DELETE" and bool(re.fullmatch(r"(?:datasets|analyses)/[^/]+", path))
 
 
 def forbidden(status, code, message):

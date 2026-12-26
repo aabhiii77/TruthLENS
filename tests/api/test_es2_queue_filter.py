@@ -39,7 +39,8 @@ def test_mixed_review_queue_filters_counts_and_mandatory_first(tmp_path, histori
     if historical:
         for row in queue:
             del row["review_mandatory"]
-    with TestClient(create_app(tmp_path)) as client:
+    config = {"streaming_enabled": False, "durable_jobs": False}
+    with TestClient(create_app(tmp_path, config=config)) as client:
         api = "/api/v1"
         dataset = client.post(
             api + "/datasets", files={"file": ("test.csv", b"record_id,toxicity\na,0.4\n")}

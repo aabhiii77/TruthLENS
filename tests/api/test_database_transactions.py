@@ -338,7 +338,8 @@ def test_review_write_failure_rolls_back_history_versions_and_approved_export(
 def test_analysis_artifact_metadata_batch_rolls_back_after_injected_write(
     tmp_path, monkeypatch, streaming
 ):
-    with TestClient(create_app(tmp_path, config={"streaming_enabled": streaming})) as client:
+    config = {"streaming_enabled": streaming, "durable_jobs": False}
+    with TestClient(create_app(tmp_path, config=config)) as client:
         dataset_id, committed_run_id = add_exact_run(client)
         db = client.app.state.db
         db_path = db.path
@@ -394,7 +395,7 @@ def test_analysis_artifact_metadata_batch_rolls_back_after_injected_write(
 def test_analysis_enqueue_failure_removes_unserviceable_queued_row(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
-    with TestClient(create_app(tmp_path)) as client:
+    with TestClient(create_app(tmp_path, config={"durable_jobs": False})) as client:
         dataset_id = add_dataset_and_guidelines(client)
         db = client.app.state.db
 

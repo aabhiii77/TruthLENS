@@ -1,6 +1,6 @@
-# Python SDK
+# DataPrecept Python SDK
 
-Distribution: `truthlens-dataset-impact` (local package name; public availability not verified). Import name: `truthlens`. Version: `0.1.0` (pre-1.0 local development version). The basic SDK has no runtime third-party dependencies; exact analysis uses supported aggregate scores.
+The distribution keeps its existing name, `truthlens-dataset-impact`. Import it as `truthlens`. Use a local installation from this source checkout. Version: `0.1.0` (pre-1.0 local development version). The basic SDK has no runtime third-party dependencies; exact analysis uses supported aggregate scores.
 
 ```python
 from truthlens import analyze_file, load_scenario, write_result

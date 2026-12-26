@@ -2,13 +2,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { Button, EvidenceDialog, StatusLabel } from './ui'
+import { Button, DeleteDialog, EvidenceDialog, StatusLabel } from './ui'
 import { PublicHeader, Wordmark } from './navigation/Navigation'
+import { ApiError } from '../services/api/client'
 
 describe('shared accessible UI', () => {
   it('renders the exact permanent wordmark as text', () => {
     render(<Wordmark />)
-    expect(screen.getByText('TruthLENS')).toBeTruthy()
+    expect(screen.getByText('DataPrecept')).toBeTruthy()
   })
 
   it('exposes disabled and status states to the DOM', () => {
@@ -33,7 +34,7 @@ describe('shared accessible UI', () => {
       const view = render(<EvidenceDialog title="Evidence for record 1" onClose={onClose}>Rule evidence</EvidenceDialog>)
       const dialog = screen.getByRole('dialog', { name: 'Evidence for record 1' })
       expect(showModal).toHaveBeenCalledOnce()
-      fireEvent.click(within(dialog).getByRole('button', { name: 'CLOSE' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
       expect(close).toHaveBeenCalledOnce()
       expect(onClose).toHaveBeenCalledOnce()
       view.unmount()
@@ -52,9 +53,28 @@ describe('shared accessible UI', () => {
     fireEvent.click(toggle)
     const menu = screen.getByRole('navigation', { name: 'Mobile navigation' })
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    fireEvent.keyDown(within(menu).getByRole('link', { name: 'METHODOLOGY' }), { key: 'Escape' })
+    fireEvent.keyDown(within(menu).getByRole('link', { name: 'Help' }), { key: 'Escape' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(toggle)
     view.unmount()
+  })
+
+  it('explains a linked dataset and links to history when deletion is blocked', async () => {
+    const prototype = HTMLDialogElement.prototype
+    const old = Object.getOwnPropertyDescriptor(prototype, 'showModal')
+    Object.defineProperty(prototype, 'showModal', { configurable: true, value(this: HTMLDialogElement) { this.open = true } })
+    try {
+      const confirm = vi.fn(async () => { throw new ApiError(409, { error_code: 'ANALYSIS_HISTORY_EXISTS', message: 'Backend message' }) })
+      const view = render(<MemoryRouter><DeleteDialog title="Delete dataset?" description="Your original file stays in place." confirm={confirm} onClose={() => {}}/></MemoryRouter>)
+      fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }))
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toContain('This dataset is linked to an analysis')
+      expect(within(alert).getByRole('link', { name: 'Open History' }).getAttribute('href')).toBe('/workspace/runs')
+      expect(confirm).toHaveBeenCalledOnce()
+      view.unmount()
+    } finally {
+      if (old) Object.defineProperty(prototype, 'showModal', old)
+      else Reflect.deleteProperty(prototype, 'showModal')
+    }
   })
 })

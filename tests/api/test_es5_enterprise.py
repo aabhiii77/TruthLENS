@@ -93,6 +93,7 @@ def test_roles_resources_and_review_actors(enterprise):
             run,
             run + "/results?record_id=a",
             run + "/reviews",
+            run + "/review-progress",
             run + "/exports/impact_results.jsonl",
         ]
         for path in paths:

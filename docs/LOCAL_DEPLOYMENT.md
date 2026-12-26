@@ -1,26 +1,17 @@
 # Local Deployment
 
-TruthLENS is a single-operator local application. No public binding, tunnel, firewall change, or cloud deployment is supported. The API has no authentication.
+DataPrecept opens directly into a single-operator dashboard. The standalone frontend and backend listen on `127.0.0.1`. Anyone who can run applications on that machine can reach the unauthenticated loopback API, so keep it off public networks and tunnels. The existing `TRUTHLENS_*` variables and storage names apply to DataPrecept.
 
 ## Windows PowerShell setup
 
 From the repository directory, keep the existing `.venv` and install only the project's pinned environment when required:
 
 ```powershell
-uv sync --locked --all-extras
+uv sync --locked --extra api
 npm --prefix frontend ci
 ```
 
-Use Windows CPython 3.14 and Node 24. Set persistent application storage first, then configure model variables only when trusted artifacts are available.
-
-```powershell
-$env:TRUTHLENS_DATA_DIR = Join-Path $env:LOCALAPPDATA 'TruthLens'
-$env:TRUTHLENS_MODEL_DIR = (Resolve-Path 'artifacts\models\phase_04').Path
-$env:TRUTHLENS_MODEL_RESULTS = (Resolve-Path 'reports\phase_04_model_results.json').Path
-$env:TRUTHLENS_TRUST_MODEL_ARTIFACTS = '1'
-```
-
-Review the artifacts and their provenance before setting the trust opt-in. The withheld A03 Setting 2 model remains unavailable. Exact numerical processing does not need model files. Do not place source datasets or reviewer exports inside the Python package directory.
+Use Windows CPython 3.14 and Node 24. The default setup needs no account or configuration file changes.
 
 ## Start services in separate terminals
 
@@ -30,7 +21,7 @@ Terminal 1, backend:
 .\.venv\Scripts\python.exe -m truthlens.command serve --host 127.0.0.1 --port 8000
 ```
 
-Keep the backend terminal at the repository root. The service stores SQLite metadata, uploads, analysis outputs and review history under the configured data directory. TRUTHLENS_API_CONFIG and TRUTHLENS_ENGINE_CONFIG select JSON configuration files. TRUTHLENS_GUIDELINE_DIR selects local versioned rules.
+Keep the backend terminal at the repository root. On Windows the service defaults to `%LOCALAPPDATA%\TruthLens\api_storage` for SQLite metadata, uploads, analysis outputs and review history. Set `TRUTHLENS_API_STORAGE` to use a different directory. `TRUTHLENS_ENGINE_CONFIG` selects an engine configuration file. `TRUTHLENS_GUIDELINE_DIR` selects local versioned rules.
 
 Terminal 2, frontend:
 
@@ -39,13 +30,19 @@ Set-Location frontend
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open `http://127.0.0.1:5173`. Check backend endpoints with `Invoke-RestMethod http://127.0.0.1:8000/api/v1/health` and `Invoke-RestMethod http://127.0.0.1:8000/api/v1/readiness`; API docs are `http://127.0.0.1:8000/docs`. Stop each service with Ctrl+C in its own terminal.
+Open [DataPrecept](http://127.0.0.1:5173/) and choose **Open dashboard**. Check backend endpoints with `Invoke-RestMethod http://127.0.0.1:8000/api/v1/health` and `Invoke-RestMethod http://127.0.0.1:8000/api/v1/readiness`. Open the [API docs](http://127.0.0.1:8000/docs) for endpoint details. Stop each service with Ctrl+C in its own terminal.
 
-The frontend Vite proxy forwards `/api` to `http://127.0.0.1:8000`. No design or API route changes are required for this workflow.
+The frontend Vite proxy forwards `/api` to `http://127.0.0.1:8000`.
 
-## Production build and container
+## Optional larger datasets and ML prioritization
 
-The existing Vite production build is `npm --prefix frontend run build`. A preview server is for local review only, not secure public hosting. No container configuration is included because it would add another runtime/storage boundary without improving the approved local workflow; container deployment was not executed.
+The standalone defaults use streaming upload validation, indexed results and durable jobs with 50,000-row and 25 MiB limits. For a larger isolated run, copy `configs/api.json` to a separate configuration file, set `streaming_experimental_limits` to `true`, and set `max_records` and `max_upload_bytes` to the limits for that workload. Point `TRUTHLENS_API_CONFIG` at the copy and `TRUTHLENS_API_STORAGE` at a dedicated directory with room for the source file, output artifacts, and working files. The Datasets page displays the effective API limits.
+
+Exact numerical processing uses recorded scores. To enable eligible ML review prioritization, first verify the local model artifacts and their provenance. Set `TRUTHLENS_MODEL_DIR` to the artifact directory, `TRUTHLENS_MODEL_RESULTS` to the registry JSON, and `TRUTHLENS_TRUST_MODEL_ARTIFACTS=1` in the backend terminal. The withheld A03 Setting 2 model remains unavailable. [Model card](MODEL_CARD.md)
+
+## Build the standalone frontend
+
+Run `npm --prefix frontend run build` to build the standalone site. To serve that build in place of the development server, run `npm --prefix frontend run preview -- --port 5173`. The standard API configuration allows uploads from that loopback origin. For authenticated shared access, follow the [enterprise deployment guide](DEPLOYMENT_GUIDE.md).
 
 ## Readiness boundaries
 

@@ -1,11 +1,11 @@
-# TruthLENS demonstration guide
+# DataPrecept demonstration guide
 
 Use the authored two-row CSV and keep both services on loopback. The [quickstart](../README.md#run-the-exact-example-from-source) covers Windows, Python 3.14 and the optional workspace setup.
 
-1. Open the [local workspace](http://127.0.0.1:5173/workspace). Upload [sample_dataset.csv](../examples/sample_dataset.csv) and check the preview.
-2. Choose **Toxicity threshold expansion**, compare 0.50 with 0.30, and queue **Exact numerical analysis**. Confirm registration if the workspace asks.
-3. Open **Review this run**. Inspect the record scored 0.40. It moves from label 0 to 1. The 0.80 record stays at 1. Save an approval for the changed record after inspecting the evidence.
-4. Open **Downloads** and choose **Download approved CSV**. The fixture yields one approved change. The CSV stays separate from the source dataset. Use **Run history** to reopen the result.
+1. Open the [local dashboard](http://127.0.0.1:5173/workspace). Upload [sample_dataset.csv](../examples/sample_dataset.csv) and check the preview.
+2. Choose **Toxicity threshold expansion**. Check the cutoff change from 0.50 to 0.30 and select **Start analysis**.
+3. Open **Review results**. Inspect the record scored 0.40. It moves from label 0 to 1. The 0.80 record stays at 1. Save an approval for the changed record after inspecting the evidence.
+4. Open **Downloads** and choose **Download approved CSV**. The fixture yields one approved change. The CSV stays separate from the source dataset. Use **History** to reopen the result.
 
 To run the same exact comparison without the browser, follow the [CLI and SDK examples](../README.md#run-the-exact-example-from-source). The repository supplies the CSV and policy files. The Python distributions contain the engine, CLI and SDK.
 

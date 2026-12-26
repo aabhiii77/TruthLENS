@@ -1,0 +1,20 @@
+{
+  "mode": "local",
+  "workspaces": {
+    "large-test": {
+      "principals": [
+        {"id": "operator", "role": "admin", "token_env": "TRUTHLENS_LARGE_TEST_TOKEN"}
+      ],
+      "streaming_experimental_limits": true,
+      "max_records": 10000000,
+      "max_upload_bytes": 1073741824,
+      "max_datasets": 8,
+      "max_storage_bytes": 77309411328,
+      "job_output_bytes": 32212254720,
+      "export_scratch_bytes": 17179869184,
+      "max_active_analysis_jobs": 1,
+      "max_queued_jobs": 1,
+      "allowed_origins": ["http://127.0.0.1:5188"]
+    }
+  }
+}

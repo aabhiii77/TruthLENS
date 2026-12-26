@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../../services/api/client'
-import { setWorkspaceAccess } from '../../services/api/workspaceAuth'
+import { setWorkspaceAccess, WorkspaceRoleContext } from '../../services/api/workspaceAuth'
 import type { WorkspaceRole } from '../../services/api/workspaceAuth'
 import { Button, Notice, Panel } from '../ui'
 
@@ -12,7 +12,6 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => () => setWorkspaceAccess(null), [])
-  if (import.meta.env.VITE_ENTERPRISE !== 'true') return children
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -32,7 +31,7 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
   }
 
   if (identity) {
-    return <>
+    return <WorkspaceRoleContext.Provider value={identity.role}>
       <div className="workspace-session">
         <span>{workspace} · {identity.actor}</span>
         <Button variant="white" size="small" onClick={() => {
@@ -41,11 +40,11 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
         }}>Sign out</Button>
       </div>
       {children}
-    </>
+    </WorkspaceRoleContext.Provider>
   }
   return <main className="workspace-sign-in">
     <Panel>
-      <h1>Sign in to TruthLENS</h1>
+      <h1>Sign in to DataPrecept</h1>
       <p>Enter the workspace name and access token from your administrator.</p>
       {error && <Notice tone="error">{error}</Notice>}
       <form onSubmit={event => void signIn(event)}>

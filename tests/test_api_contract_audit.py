@@ -16,6 +16,23 @@ def resolve_schema(schema):
     return schema
 
 
+def test_openapi_identifies_dataprecept():
+    assert SCHEMA["info"]["title"] == "DataPrecept API"
+
+
+def test_review_progress_contract():
+    operation = SCHEMA["paths"]["/api/v1/analyses/{run_id}/review-progress"]["get"]
+    assert operation["parameters"][0]["name"] == "run_id"
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    counters, nullable = schema["anyOf"]
+    assert nullable["type"] == "null"
+    resolved = resolve_schema(counters)
+    assert set(resolved["required"]) == {"total", "pending", "completed", "approved", "deferred"}
+    assert all(value["type"] == "integer" and value["minimum"] == 0
+               for value in resolved["properties"].values())
+    assert {"404", "409"} <= set(operation["responses"])
+
+
 def test_batch_one_upload_response_and_constrained_capability_enums():
     paths = SCHEMA["paths"]
     upload = paths["/api/v1/datasets"]["post"]

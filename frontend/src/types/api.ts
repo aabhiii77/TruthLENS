@@ -110,6 +110,7 @@ export type Run = {
   error_summary: ApiErrorBody | null
 }
 export type AnalysisListItem = {
+  dataset_name?: string
   id: string
   status: AnalysisStatus
   mode: AnalysisMode
@@ -128,6 +129,13 @@ export type AnalysisRequest = {
   analysis_settings?: Record<string, unknown>
 }
 export type ReviewDecisionValue = 'APPROVE_PROPOSAL' | 'REJECT_PROPOSAL' | 'CONFIRM_UNCHANGED' | 'ASSIGN_UPDATED_LABEL' | 'DEFER' | 'NEEDS_CONTEXT'
+export type ReviewProgress = {
+  total: number
+  pending: number
+  completed: number
+  approved: number
+  deferred: number
+}
 export type ReviewDecisionRequest = {
   record_id: string
   decision: ReviewDecisionValue
@@ -149,6 +157,7 @@ export type ReviewWriteResponse = {
 export type ExportType = 'summary.json' | 'impact_results.jsonl' | 'review_queue.csv' | 'migration_proposals.csv' | 'approved_migration_patch.csv' | 'run_manifest.json' | 'human_review_audit.json' | 'engine_audit.json'
 export type RetryAcceptedResponse = { run_id: string; parent_run_id: string; status: 'QUEUED'; created_at: string }
 export type RunSummary = {
+  review_candidate_records?: number | null
   total_submitted_records: number
   verified_affected_records: number
   verified_unaffected_records: number

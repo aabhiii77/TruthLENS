@@ -1,8 +1,10 @@
-# TruthLENS
+# DataPrecept
 
-TruthLENS shows which dataset labels would change under a revised annotation policy. It gives dataset maintainers, annotation leads and ML engineers a way to verify numerical rule changes, prioritize review when evidence is incomplete, and export changes that a human approved.
+**Dataset Governance & Policy Intelligence**
 
-For example, lowering a toxicity cutoff from **0.50 to 0.30** changes the label for a record scored **0.40** from 0 to 1. A record scored **0.80** stays at 1. Try both cases with the [included two-row dataset](examples/sample_dataset.csv) and the [four-minute walkthrough](reports/H5_PORTFOLIO_DEMO_GUIDE.md).
+DataPrecept helps teams identify, review and manage dataset changes when labeling policies evolve. Dataset maintainers, annotation leads and ML engineers can verify supported numerical rule changes, prioritize review and export changes a reviewer approved.
+
+For example, lowering a toxicity cutoff from **0.50 to 0.30** changes the label for a record scored **0.40** from 0 to 1. A record scored **0.80** stays at 1. Try both cases with the [included two-row dataset](examples/sample_dataset.csv) and the [walkthrough](docs/DEMONSTRATION_GUIDE.md).
 
 ## What you can do
 
@@ -28,7 +30,7 @@ flowchart LR
     Review --> Patch["Approved CSV patch"]
 ```
 
-Vite builds the frontend. FastAPI and Pydantic validate requests, and the shared workspace uses indexed results and durable SQLite jobs. The optional NLP path uses scikit-learn. A bounded worker can resume exact jobs from a valid checkpoint. [Architecture](docs/ARCHITECTURE.md) · [Deployment modes](docs/DEPLOYMENT_GUIDE.md)
+Vite builds the frontend. FastAPI and Pydantic validate requests. Standalone and shared modes use indexed results and durable SQLite jobs. The optional NLP path uses scikit-learn. A bounded worker can resume exact jobs from a valid checkpoint. [Architecture](docs/ARCHITECTURE.md) · [Deployment modes](docs/DEPLOYMENT_GUIDE.md)
 
 ## ML methodology and verified results
 
@@ -50,34 +52,39 @@ From a source checkout with CPython 3.14 and uv, run in PowerShell:
 
 ```powershell
 uv sync --locked
-uv run --locked truthlens validate examples/sample_dataset.csv
-$out = Join-Path $env:TEMP ("truthlens-demo-" + [guid]::NewGuid())
-uv run --locked truthlens analyze examples/sample_dataset.csv --previous examples/guideline_previous.json --updated examples/guideline_updated.json --mode EXACT --output-dir $out
+uv run --locked dataprecept validate examples/sample_dataset.csv
+$out = Join-Path $env:TEMP ("dataprecept-demo-" + [guid]::NewGuid())
+uv run --locked dataprecept analyze examples/sample_dataset.csv --previous examples/guideline_previous.json --updated examples/guideline_updated.json --mode EXACT --output-dir $out
 ```
 
 Expect one affected record, one unaffected record and one proposal that requires approval. The example uses authored data and runs without the Civil Comments dataset or trained models. [Python SDK](docs/PYTHON_SDK.md) · [CLI reference](docs/CLI_REFERENCE.md)
 
-## Run the local website
+## Run the standalone website
 
-Install Node.js 24 and npm. From the source root:
+Install CPython 3.14, uv, Node.js 24 and npm. From the source root:
 
 ```powershell
-uv sync --locked --extra api --extra dev --extra datasets
+uv sync --locked --extra api
 npm --prefix frontend ci
 ```
 
 Start the API and frontend in separate terminals from the source root:
 
 ```powershell
-$env:TRUTHLENS_API_STORAGE = Join-Path $env:LOCALAPPDATA ("TruthLENS-demo-" + [guid]::NewGuid())
-uv run --no-sync truthlens serve --host 127.0.0.1 --port 8000
+uv run --no-sync dataprecept serve --host 127.0.0.1 --port 8000
 ```
 
 ```powershell
 npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open the [local workspace](http://127.0.0.1:5173/workspace), upload the authored CSV, choose **Toxicity threshold expansion** and run **Exact numerical analysis**. Inspect the 0.40 record in **Review this run**, save an approval, then open **Downloads** to get the approved CSV. [Step-by-step demo](docs/DEMONSTRATION_GUIDE.md)
+Open the [local website](http://127.0.0.1:5173/) and choose **Open dashboard**. The standalone dashboard is ready to use without an account, token or workspace setup. Upload the authored CSV, choose **Toxicity threshold expansion** and start the analysis. Inspect the 0.40 record in **Review results**, save an approval and download the approved CSV. [Step-by-step demo](docs/DEMONSTRATION_GUIDE.md)
+
+The standalone backend uses streaming upload validation, indexed results and durable jobs with the standard 50,000-row and 25 MiB limits. Larger isolated runs and trusted local ML artifacts can be configured separately. The shared enterprise deployment uses its own authenticated frontend build. [Local setup](docs/LOCAL_DEPLOYMENT.md) · [Enterprise deployment](docs/DEPLOYMENT_GUIDE.md)
+
+## Compatibility with TruthLENS
+
+DataPrecept is the new name for TruthLENS. Existing `truthlens` commands and Python imports, the `truthlens-dataset-impact` distribution, `TRUTHLENS_*` settings and default storage paths keep their established names. Open your existing storage directory as before. New web export filenames start with `dataprecept-`. The API routes and export formats are unchanged. [Architecture and compatibility](docs/ARCHITECTURE.md)
 
 ## Security and limitations
 
@@ -98,6 +105,6 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-The last consolidated local verification passed 175 Python tests and 41 frontend tests. The eight research-artifact cases need separately held evidence. Workflow definitions cover locked dependencies, software and security checks, the frontend build and Python package inspection. [Verification workflow](.github/workflows/ci.yml) · [Security workflow](.github/workflows/security.yml)
+Tests marked `research_artifacts` require separately held evidence. Workflow definitions cover locked dependencies, software and security checks, the frontend build and Python package inspection. [Verification workflow](.github/workflows/ci.yml) · [Security workflow](.github/workflows/security.yml)
 
-Original TruthLENS work is licensed under the [MIT License](LICENSE), copyright 2026 Abhishek Kumar Pandey. Third-party components keep their own terms. [Third-party notices](THIRD_PARTY_NOTICES.md)
+The original project, now called DataPrecept, is licensed under the [MIT License](LICENSE), copyright 2026 Abhishek Kumar Pandey. Third-party components keep their own terms. [Third-party notices](THIRD_PARTY_NOTICES.md)

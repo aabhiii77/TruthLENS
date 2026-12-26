@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError } from '../services/api/client'
 
 export function useApiData<T>(loader: (signal: AbortSignal) => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null)
@@ -15,7 +14,7 @@ export function useApiData<T>(loader: (signal: AbortSignal) => Promise<T>, deps:
       if (!controller.signal.aborted) setData(result)
     }).catch((cause: unknown) => {
       if (controller.signal.aborted) return
-      setError(cause instanceof ApiError ? `${cause.message} (${cause.code})` : cause instanceof Error ? cause.message : 'Unable to reach the backend.')
+      setError(cause instanceof Error ? cause.message : 'Unable to reach the workspace service.')
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
     // Dependencies are intentionally supplied by each page's stable resource keys.

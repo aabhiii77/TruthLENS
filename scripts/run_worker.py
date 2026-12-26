@@ -1,4 +1,4 @@
-"""Run the durable job dispatcher on the API's local workspace without an HTTP listener."""
+"""Run the DataPrecept durable job dispatcher on the API's local workspace without an HTTP listener."""
 
 import asyncio
 import os

@@ -1,4 +1,4 @@
-"""Stable local developer API for TruthLens.
+"""Stable local developer API for DataPrecept.
 
 The SDK orchestrates existing validators and engine functions. Exact analysis
 does not require the web API or model files. Model-backed modes require explicit
@@ -29,7 +29,7 @@ class TruthLensError(Exception):
 
 
 class ValidationError(TruthLensError, ValueError):
-    """Input data or guideline does not satisfy the TruthLens schema."""
+    """Input data or guideline does not satisfy the DataPrecept schema."""
 
 
 class UnsupportedCapabilityError(TruthLensError, RuntimeError):
@@ -126,7 +126,7 @@ def analyze_records(records: list[dict[str, Any]], previous: dict[str, Any], upd
                     guideline_dir: str | Path | None = None,
                     trust_model_artifacts: bool = False,
                     engine_config: dict[str, Any] | None = None) -> AnalysisResult:
-    """Run analysis on validated records using existing TruthLens engine logic.
+    """Run analysis on validated records using the DataPrecept analysis engine.
 
     EXACT uses supplied aggregate scores and is independently installable.
     AUTO/model modes delegate to the Phase 5 service and require an explicit

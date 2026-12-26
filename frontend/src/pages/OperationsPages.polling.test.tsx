@@ -36,13 +36,23 @@ it('carries the explicitly selected updated guideline across the analysis link',
     return response({ items: [] })
   }))
   render(<MemoryRouter initialEntries={['/workspace/analysis?previous=old&updated=chosen']}><AnalysisPage /></MemoryRouter>)
-  await screen.findByText('THRESHOLD EXPANSION · expansion')
+  await screen.findByText('Scores used: toxicity')
   expect((screen.getByLabelText('Previous guideline') as HTMLSelectElement).value).toBe('old')
   expect((screen.getByLabelText('Updated guideline') as HTMLSelectElement).value).toBe('chosen')
   expect(compare).toHaveBeenCalledExactlyOnceWith({ previous_guideline_id: 'old', updated_guideline_id: 'chosen' })
 })
 
 describe('analysis polling lifecycle', () => {
+  it('directs users to History for an analysis the API cannot find', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error_code: 'RESOURCE_NOT_FOUND', message: 'Analysis_run was not found',
+    }), { status: 404 })))
+    renderRun()
+    expect(await screen.findByText(/Open History to choose another run/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'History' }).getAttribute('href')).toBe('/workspace/runs')
+    expect(screen.queryByText(/Analysis_run/)).toBeNull()
+  })
+
   it('polls active states to completion, renders backend progress, and stops', async () => {
     vi.useFakeTimers()
     const states = ['QUEUED', 'VALIDATING', 'RUNNING', 'COMPLETED']
@@ -55,12 +65,13 @@ describe('analysis polling lifecycle', () => {
     }))
     renderRun()
     await act(async () => {})
-    expect(screen.getByText('QUEUED')).toBeTruthy()
+    expect(screen.getByText('Analysis status: QUEUED')).toBeTruthy()
     for (const status of ['VALIDATING', 'RUNNING', 'COMPLETED']) {
       await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
-      expect(screen.getByText(status)).toBeTruthy()
+      expect(screen.getByText('Analysis status: ' + status)).toBeTruthy()
+      if (status === 'RUNNING') expect(screen.getByText(/3 of 10 records/)).toBeTruthy()
     }
-    expect(screen.getByText(/3 of 10 records/)).toBeTruthy()
+    expect(screen.getByText('Total records')).toBeTruthy()
     const statusCalls = calls.filter(url => url.endsWith('/analyses/run-1'))
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
     expect(calls.filter(url => url.endsWith('/analyses/run-1'))).toHaveLength(statusCalls.length)
@@ -73,7 +84,7 @@ describe('analysis polling lifecycle', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderRun()
     await act(async () => {})
-    expect(screen.getByText(status)).toBeTruthy()
+    expect(screen.getByText('Analysis status: ' + status)).toBeTruthy()
     const count = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/analyses/run-1')).length
     await act(async () => { await vi.advanceTimersByTimeAsync(12000) })
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/analyses/run-1'))).toHaveLength(count)
@@ -87,7 +98,7 @@ describe('analysis polling lifecycle', () => {
     await act(async()=>{await vi.advanceTimersByTimeAsync(6000)})
     expect(calls.filter(url=>url.endsWith('/analyses/run-1'))).toHaveLength(1)
     await act(async()=>pending.resolve(response(run('RUNNING'))))
-    expect(screen.getAllByText('RUNNING').length).toBeGreaterThan(0)
+    expect(screen.getByText('Analysis status: RUNNING')).toBeTruthy()
     await act(async()=>{await vi.advanceTimersByTimeAsync(1499)})
     expect(calls.filter(url=>url.endsWith('/analyses/run-1'))).toHaveLength(1)
     await act(async()=>{await vi.advanceTimersByTimeAsync(1)})
@@ -105,7 +116,7 @@ describe('analysis polling lifecycle', () => {
     expect(screen.getByText('B current · 7 of 10 records')).toBeTruthy()
     if(outcome==='rejects') await act(async()=>a.reject(new Error('obsolete failure')))
     else await act(async()=>a.resolve(response({...run(outcome),run_id:'run-A',progress:{stage:'A stale',processed_records:99,total_records:100,percent:99}})))
-    expect(screen.getAllByText('RUNNING').length).toBeGreaterThan(0)
+    expect(screen.getByText('Analysis status: RUNNING')).toBeTruthy()
     expect(screen.getByText('B current · 7 of 10 records')).toBeTruthy()
     expect(screen.queryByText(/obsolete failure/)).toBeNull()
     await act(async()=>{await vi.advanceTimersByTimeAsync(1500)})
@@ -168,25 +179,25 @@ describe('analysis polling lifecycle', () => {
     vi.stubGlobal('fetch',vi.fn((url:string)=>url.endsWith('/analyses/run-1')?status():Promise.resolve(response({items:[],total:0,page:1,page_size:20}))))
     renderRun(); await act(async()=>{})
     expect(screen.getByText(/temporary network failure/)).toBeTruthy()
-    expect(screen.queryByText('COMPLETED')).toBeNull()
+    expect(screen.queryByText('Analysis status: COMPLETED')).toBeNull()
     await act(async()=>{await vi.advanceTimersByTimeAsync(3999)})
     expect(status).toHaveBeenCalledTimes(1)
     await act(async()=>{await vi.advanceTimersByTimeAsync(1)})
-    expect(screen.getAllByText('RUNNING').length).toBeGreaterThan(0)
+    expect(screen.getByText('Analysis status: RUNNING')).toBeTruthy()
     expect(screen.queryByText(/Could not check run status/)).toBeNull()
     await act(async()=>{await vi.advanceTimersByTimeAsync(1500)})
-    expect(screen.getByText('COMPLETED')).toBeTruthy()
+    expect(screen.getByText('Analysis status: COMPLETED')).toBeTruthy()
     const total=status.mock.calls.length
     await act(async()=>{await vi.advanceTimersByTimeAsync(12000)})
     expect(status).toHaveBeenCalledTimes(total)
   })
 
   it.each([
-    [{stage:'QUEUED'}, 'QUEUED · — of — records', false],
-    [{stage:'RUNNING',processed_records:4,total_records:8,percent:null}, 'RUNNING · 4 of 8 records', false],
-    [{stage:'RUNNING',processed_records:0,total_records:8,percent:0}, 'RUNNING · 0 of 8 records', true],
-    [{stage:'RUNNING',processed_records:8,total_records:8,percent:100}, 'RUNNING · 8 of 8 records', true],
-    [{stage:'COMPLETED'}, 'COMPLETED · — of — records', false],
+    [{stage:'QUEUED'}, '0 of — records', false],
+    [{stage:'RUNNING',processed_records:4,total_records:8,percent:null}, '4 of 8 records', false],
+    [{stage:'RUNNING',processed_records:0,total_records:8,percent:0}, '0 of 8 records', true],
+    [{stage:'RUNNING',processed_records:8,total_records:8,percent:100}, '8 of 8 records', true],
+    [{stage:'COMPLETED'}, 'Analysis status: COMPLETED', false],
   ])('renders backend progress faithfully: %j',async(progress,expected,showPercent)=>{
     vi.useFakeTimers()
     const progressValue=progress as {stage:string;processed_records?:number;total_records?:number;percent?:number|null}
@@ -194,34 +205,38 @@ describe('analysis polling lifecycle', () => {
     renderRun();await act(async()=>{})
     expect(screen.getByText(expected)).toBeTruthy()
     expect(Boolean(screen.queryByText(/^\d+%$/))).toBe(showPercent)
-    expect(Boolean(screen.getByText(progressValue.stage))).toBe(true)
-    if(progressValue.stage==='RUNNING'&&progressValue.percent===100) expect(screen.queryByText('COMPLETED')).toBeNull()
+    expect(Boolean(screen.getByText('Analysis status: ' + progressValue.stage))).toBe(true)
+    if(progressValue.stage==='RUNNING'&&progressValue.percent===100) expect(screen.queryByText('Analysis status: COMPLETED')).toBeNull()
   })
 
   it('keeps FAILED status and backend error details; does not show completion',async()=>{
     vi.useFakeTimers()
     vi.stubGlobal('fetch',vi.fn((url:string)=>url.endsWith('/analyses/run-1')?response({...run('FAILED'),error_summary:{error_code:'ANALYSIS_FAILED',message:'worker failed'}}):Promise.resolve(new Response(JSON.stringify({error_code:'ARTIFACT_UNAVAILABLE',message:'Could not load results'}),{status:500}))))
     renderRun();await act(async()=>{})
-    expect(screen.getByText('FAILED')).toBeTruthy()
-    expect(screen.getByText(/ANALYSIS_FAILED: worker failed/)).toBeTruthy()
-    expect(screen.queryByText('COMPLETED')).toBeNull()
+    expect(screen.getByText('Analysis status: FAILED')).toBeTruthy()
+    expect(screen.getByText(/worker failed/)).toBeTruthy()
+    expect(screen.queryByText('Analysis status: COMPLETED')).toBeNull()
   })
 
   it('reports summary retrieval failure without fabricating metrics',async()=>{
     vi.useFakeTimers()
-    vi.stubGlobal('fetch',vi.fn((url:string)=>url.endsWith('/analyses/run-1')?response(run('COMPLETED')):Promise.resolve(new Response(JSON.stringify({error_code:'SUMMARY_UNAVAILABLE',message:'summary unavailable'}),{status:500}))))
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/analyses/run-1')) return response(run('COMPLETED'))
+      if (url.endsWith('/summary')) return new Response(JSON.stringify({error_code: 'SUMMARY_UNAVAILABLE', message: 'summary unavailable'}), {status: 500})
+      return response({items: [], total: 0, page: 1, page_size: 20})
+    }))
     renderRun();await act(async()=>{})
-    expect(screen.getByText('COMPLETED')).toBeTruthy()
-    expect(screen.getByText(/Summary unavailable: summary unavailable/)).toBeTruthy()
-    expect(screen.queryByText('Submitted')).toBeNull()
+    expect(screen.getByText('Analysis status: COMPLETED')).toBeTruthy()
+    expect(screen.getByText('summary unavailable', {selector: 'p'})).toBeTruthy()
+    expect(screen.queryByText('Total records')).toBeNull()
   })
 
   it('shows result retrieval failure instead of an empty successful result set',async()=>{
     vi.useFakeTimers()
     vi.stubGlobal('fetch',vi.fn((url:string)=>url.endsWith('/analyses/run-1')?response(run('COMPLETED')):url.includes('/summary')?Promise.resolve(response({total_submitted_records:10,verified_affected_records:2,verified_unaffected_records:8,ml_ranked_records:0,actual_review_workload:1})):Promise.resolve(new Response(JSON.stringify({error_code:'ARTIFACT_UNAVAILABLE',message:'results unavailable'}),{status:500}))))
     renderRun();await act(async()=>{})
-    expect(screen.getByText('COMPLETED')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toContain('results unavailable')
+    expect(screen.getByText('Analysis status: COMPLETED')).toBeTruthy()
+    expect(screen.getByText('results unavailable')).toBeTruthy()
     expect(screen.queryByText(/matching records/)).toBeNull()
   })
 })
@@ -266,12 +281,12 @@ describe('analysis submission errors', () => {
       </Routes>
     </MemoryRouter>)
 
-    const dataset = await screen.findByLabelText('Validated dataset')
+    const dataset = await screen.findByLabelText('Dataset')
     await screen.findByRole('option', { name: /comments.csv/ })
     fireEvent.change(dataset, { target: { value: 'ds-1' } })
     fireEvent.change(screen.getByLabelText('Previous guideline'), { target: { value: 'g1' } })
     fireEvent.change(screen.getByLabelText('Updated guideline'), { target: { value: 'g2' } })
-    const submit = screen.getByRole('button', { name: 'QUEUE ANALYSIS' })
+    const submit = screen.getByRole('button', { name: 'Start analysis' })
 
     fireEvent.click(submit)
     expect(submit.hasAttribute('disabled')).toBe(true)
@@ -282,14 +297,14 @@ describe('analysis submission errors', () => {
 
     expect(await screen.findByText('Dataset failed validation')).toBeTruthy()
     expect(submissionCalls).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'QUEUE ANALYSIS' }).hasAttribute('disabled')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Start analysis' }).hasAttribute('disabled')).toBe(false)
     expect(screen.queryByText('Results route reached')).toBeNull()
     expect(screen.queryByText(/run_id/i)).toBeNull()
 
     await new Promise(resolve => setTimeout(resolve, 30))
     expect(submissionCalls).toHaveLength(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'QUEUE ANALYSIS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start analysis' }))
     expect(submissionCalls).toHaveLength(2)
     await act(async () => submissionResponses[1].resolve(new Response(
       JSON.stringify({ error_code: 'DATASET_INVALID', message: 'Dataset failed validation' }), { status: 422 },

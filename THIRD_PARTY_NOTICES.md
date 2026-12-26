@@ -1,4 +1,4 @@
-# TruthLENS third-party notices
+# DataPrecept third-party notices
 
 These notices cover the source tree. The Python wheel and source distribution have a separate content scope described below.
 

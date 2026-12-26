@@ -9,5 +9,7 @@
   "max_preview_size": 50,
   "max_queued_jobs": 8,
   "max_active_analysis_jobs": 1,
+  "streaming_enabled": true,
+  "durable_jobs": true,
   "allowed_origins": ["http://localhost:5173", "http://127.0.0.1:5173"]
 }

@@ -21,7 +21,7 @@ def backfill(storage, run_id, *, deactivate=False):
     storage = storage.resolve(strict=True)
     run_dir = storage / "runs" / run_id
     if run_dir.resolve(strict=True) != run_dir or not (storage / "truthlens.db").is_file():
-        raise ValueError("expected local TruthLENS run and database")
+        raise ValueError("expected a local DataPrecept run and database")
     db = Database(storage / "truthlens.db")
     run = db.one("SELECT status,summary_json FROM analysis_runs WHERE id=?", (run_id,))
     if not run or run["status"] != "COMPLETED":

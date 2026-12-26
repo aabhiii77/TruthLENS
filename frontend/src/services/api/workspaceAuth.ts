@@ -1,4 +1,7 @@
+import { createContext } from 'react'
+
 export type WorkspaceRole = 'admin' | 'maintainer' | 'reviewer' | 'reader'
+export const WorkspaceRoleContext = createContext<WorkspaceRole>('admin')
 
 let access: { workspace: string; token: string } | null = null
 

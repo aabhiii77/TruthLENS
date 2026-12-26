@@ -1,5 +1,5 @@
 [Unit]
-Description=TruthLENS enterprise API and durable workers
+Description=DataPrecept enterprise API and durable workers
 After=network.target
 StartLimitIntervalSec=90
 StartLimitBurst=5

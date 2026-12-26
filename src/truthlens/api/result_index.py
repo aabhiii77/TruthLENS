@@ -371,6 +371,32 @@ class IndexedRun:
                 for row, ref in zip(self.read("queue", refs), refs, strict=True)
             ], total
 
+    def review_progress(self, run_id):
+        # Proposals and queued records are disjoint. Start from saved decisions
+        # and probe the two record indexes instead of scanning every candidate.
+        tables = self.catalog["tables"]
+        total = tables["proposal"]["count"] + tables["queue"]["count"]
+        with self.connect(decisions=True) as conn:
+            counts = conn.execute(
+                """WITH latest AS (
+                    SELECT d.decision,
+                           (EXISTS (SELECT 1 FROM proposal WHERE record_id=d.record_id)
+                            OR EXISTS (SELECT 1 FROM queue WHERE record_id=d.record_id)) AS candidate
+                    FROM reviews.review_decisions d WHERE d.run_id=? AND d.version=(
+                        SELECT MAX(d2.version) FROM reviews.review_decisions d2
+                        WHERE d2.run_id=d.run_id AND d2.record_id=d.record_id)
+                )
+                SELECT COUNT(CASE WHEN candidate AND decision IN (
+                           'APPROVE_PROPOSAL','REJECT_PROPOSAL','CONFIRM_UNCHANGED','ASSIGN_UPDATED_LABEL'
+                       ) THEN 1 END) AS completed,
+                       COUNT(CASE WHEN candidate AND decision='DEFER' THEN 1 END) AS deferred,
+                       COUNT(CASE WHEN decision IN ('APPROVE_PROPOSAL','ASSIGN_UPDATED_LABEL')
+                           THEN 1 END) AS approved
+                FROM latest""",
+                (run_id,),
+            ).fetchone()
+        return {"total": total, "pending": total - counts["completed"] - counts["deferred"], **dict(counts)}
+
     def iter_export(self, table):
         if table not in FILES:
             raise ValueError("unsupported result export table")

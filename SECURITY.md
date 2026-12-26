@@ -1,8 +1,8 @@
-# Security
+# DataPrecept security
 
 ## Deployment scope
 
-Use the default unauthenticated API as a single operator on `127.0.0.1`. The separate shared-workspace mode adds HTTPS enforcement in production mode, expiring credentials, role checks and workspace isolation. The checked-in deployment templates require site-specific verification before public application hosting. [Deployment guide](docs/DEPLOYMENT_GUIDE.md)
+Use the default unauthenticated API as a single operator on `127.0.0.1`. The shared deployment retains the `X-TruthLENS-Workspace` header used by existing clients. The separate shared-workspace mode adds HTTPS enforcement in production mode, expiring credentials, role checks and workspace isolation. The checked-in deployment templates require site-specific verification before public application hosting. [Deployment guide](docs/DEPLOYMENT_GUIDE.md)
 
 ## Sensitive data and models
 

@@ -47,8 +47,9 @@ def _reject_constant(value):
     raise ValueError(f"invalid number {value}")
 
 
-def iter_records(stream, fmt, mapping, max_records, max_text, columns, *, record_limit=None):
+def iter_records(stream, fmt, mapping, max_records, max_text, columns, *, record_limit=None, record_id=None):
     lines = RecordLines(stream, record_limit) if record_limit is not None else stream
+    csv_id_field = mapping.get("record_id", "record_id") if record_id is not None and fmt == "csv" else None
     if fmt == "csv":
         reader = csv.DictReader(lines, strict=True)
         fields = reader.fieldnames
@@ -75,6 +76,8 @@ def iter_records(stream, fmt, mapping, max_records, max_text, columns, *, record
             row_number = count + 1
             if None in raw:
                 raise ValueError(f"malformed CSV at row {row_number}: extra fields")
+            if csv_id_field is not None and raw.get(csv_id_field) != record_id:
+                continue
             item = _map_record(raw, columns, mapping)
         else:
             row_number = count
@@ -117,7 +120,7 @@ class HashingReader(io.RawIOBase):
 
 
 @contextmanager
-def open_records(path, mapping, config, *, expected_sha=None):
+def open_records(path, mapping, config, *, expected_sha=None, record_id=None):
     fmt = path.suffix.lstrip(".")
     columns = {}
     with path.open("rb", buffering=0) as source:
@@ -136,6 +139,7 @@ def open_records(path, mapping, config, *, expected_sha=None):
                     config["max_text_characters"],
                     columns,
                     record_limit=config["streaming_max_record_characters"],
+                    record_id=record_id,
                 ),
                 columns,
             )

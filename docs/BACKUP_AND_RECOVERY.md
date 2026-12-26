@@ -1,4 +1,4 @@
-# TruthLENS backup and recovery
+# DataPrecept backup and recovery
 
 Back up each workspace independently. Stop writes and quiesce the API and worker before taking a snapshot. Drain queued and active work or cancel it first. The tool checks for unfinished runs and exits if work remains. A workspace backup contains source records, evidence and human decisions. Store it in restricted encrypted storage and keep credentials in the operator's secret store.
 

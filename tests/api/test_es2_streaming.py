@@ -287,7 +287,7 @@ def test_streaming_restart_cleans_unpublished_files(tmp_path, monkeypatch):
         finally:
             stopped.set()
 
-    with client_for(tmp_path) as client:
+    with client_for(tmp_path, durable_jobs=False) as client:
         data = upload(client, b"record_id,toxicity\na,0.4\n").json()
         body = analysis_request(client, data["dataset_id"])
         with monkeypatch.context() as scoped:
@@ -300,7 +300,7 @@ def test_streaming_restart_cleans_unpublished_files(tmp_path, monkeypatch):
         assert client.get(API + "/analyses/" + run_id).json()["status"] == "RUNNING"
     staged = tmp_path / "runs" / f".es2-{run_id}"
     assert (staged / "impact_results.jsonl").stat().st_size > 0
-    with client_for(tmp_path) as client:
+    with client_for(tmp_path, durable_jobs=False) as client:
         route = API + "/analyses/" + run_id
         assert client.get(route).json()["status"] == "INTERRUPTED"
         assert client.get(route + "/results").status_code == 409

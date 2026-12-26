@@ -182,7 +182,7 @@ def _benchmark(args) -> int:
     root = Path(args.root).resolve()
     if not (root / "reports/phase_03_baseline_results.json").is_file():
         raise ValueError(
-            "Phase 3/4 benchmark evidence is unavailable; benchmark command requires the TruthLens research workspace"
+            "Phase 3/4 benchmark evidence is unavailable; benchmark command requires the DataPrecept research workspace"
         )
     _json(generate_reports(root))
     return 0
@@ -217,7 +217,7 @@ def _serve(args) -> int:
         raise RuntimeError("install the API extra: pip install 'truthlens-dataset-impact[api]'")
     import uvicorn
 
-    print(f"TruthLens API local only: http://127.0.0.1:{args.port}/docs", flush=True)
+    print(f"DataPrecept API local only: http://127.0.0.1:{args.port}/docs", flush=True)
     uvicorn.run(
         "truthlens.api.main:app",
         host="127.0.0.1",
@@ -230,9 +230,10 @@ def _serve(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="truthlens", description="TruthLens local dataset impact analysis tools"
+        prog=Path(sys.argv[0]).stem if Path(sys.argv[0]).stem == "dataprecept" else "truthlens",
+        description="DataPrecept dataset governance and policy impact tools",
     )
-    parser.add_argument("--version", action="version", version=f"TruthLens {__version__}")
+    parser.add_argument("--version", action="version", version=f"DataPrecept {__version__}")
     sub = parser.add_subparsers(dest="command")
     doctor = sub.add_parser(
         "doctor", help="check runtime, optional dependencies, artifacts, and local data paths"
@@ -315,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
         build_parser().print_help()
         return 0
     if args[0] == "--version":
-        print(f"TruthLens {__version__}")
+        print(f"DataPrecept {__version__}")
         return 0
     if args[0] in {"--help", "-h"}:
         build_parser().print_help()
